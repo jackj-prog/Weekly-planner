@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  const APP_VERSION = '5.23.0';
+  const APP_VERSION = '5.24.0';
   const DB = window.DayBuilder;
 
   const CAT_VAR = {
@@ -1078,6 +1078,24 @@
       (last.rd.hr ? ' · ' + esc(String(c.settled).replace('{hr}', last.rd.hr)) : '') +
       (why ? '<small class="h-mp-why">' + esc(why) + '</small>' : '') + '</span>';
   }
+  /* Reference, open at the heart-rate zones */
+  function gotoZones() {
+    state.view = 'ref';
+    window.scrollTo(0, 0);
+    render();
+    const zones = view.querySelector('#ref-zones');
+    if (zones) { zones.open = true; zones.querySelector('summary').focus({ preventScroll: true }); zones.scrollIntoView({ block: 'start' }); }
+  }
+  /* A run whose imported heart rate sat above the stored max (v5.24): said
+     on the log, with the way to the number every zone is scaled from */
+  function maxSeenHTML(e) {
+    const m = PLAN.zoneModel && PLAN.zoneModel.seen, h = readJSON('hr', null);
+    if (!m || !h || !(h.max > 0) || e.x || !(e.stream && Array.isArray(e.stream.hrSeconds))) return '';
+    const seen = DB.maxSeen(e.stream.hrSeconds, h.max, m.holdSec);
+    if (!seen) return '';
+    return '<div class="h-dc rep-hint max-seen">' + esc(String(m.text).replace('{sec}', seen.sec).replace('{bpm}', seen.bpm).replace('{max}', h.max)) + '</div>' +
+      '<button class="h-zoneset h-maxseen">' + esc(m.button) + ' <span aria-hidden="true">↗</span></button>';
+  }
   /* A race's pacing from its imported track (v5.23, PLAN.splitCheck) */
   function racePacingHTML(day, e) {
     const c = PLAN.splitCheck, r = day.run;
@@ -1317,7 +1335,7 @@
       }
       const dec = e.stream ? (Number.isFinite(e.stream.decPct) ? {pct:e.stream.decPct} : null) : DB.decoupling(e.km || km, e.sec, e.hr, e.halfPaceSec, e.hr2);
       const dv = dec ? DB.decoupleVerdict(dec.pct) : null;
-      logHTML += mpCheckHTML(day, e) + repCheckHTML(day, e) + racePacingHTML(day, e) + raceEquivHTML(day, e);
+      logHTML += mpCheckHTML(day, e) + repCheckHTML(day, e) + racePacingHTML(day, e) + raceEquivHTML(day, e) + maxSeenHTML(e);
       if (dv && (e.cls || (r ? DB.runClass(r) : 'unclassified')) === 'long' && !(r && DB.isMpSession(r.title))) {
         logHTML += '<div class="h-dc ' + dv.band + '"><b>' + dec.pct.toFixed(1) +
           '%</b> decoupling · ' + esc(dv.text) + '</div>';
@@ -1351,6 +1369,8 @@
 
         if (e.stream) logHTML += streamReadingHTML(e.stream);
         wrap.insertAdjacentHTML('beforeend', logHTML);
+        const mz = wrap.querySelector('.h-maxseen');
+        if (mz) mz.addEventListener('click', gotoZones);
         const share = wrap.querySelector('.h-share');
         if (share && day.run) share.addEventListener('click', () => shareRunCard(day, iso));
         else if (share) share.remove();
@@ -2109,13 +2129,7 @@
       render();
     }));
     const zoneBtn = hero.querySelector('[data-goto="ref"]');
-    if (zoneBtn) zoneBtn.addEventListener('click', () => {
-      state.view = 'ref';
-      window.scrollTo(0, 0);
-      render();
-      const zones = view.querySelector('#ref-zones');
-      if (zones) { zones.open = true; zones.querySelector('summary').focus({ preventScroll: true }); zones.scrollIntoView({ block: 'start' }); }
-    });
+    if (zoneBtn) zoneBtn.addEventListener('click', gotoZones);
     hero.querySelector('.session-focus-open').addEventListener('click', e => openSessionFocus(r, iso, e.currentTarget));
     countUp(hero.querySelector('.h-km'), km, iso);
     const recap = window.RunProgress.debrief(runLogHistory(), iso, todayISO());
@@ -5485,6 +5499,13 @@
       return '<p class="ef-pace">At your usual <b>' + hr + ' bpm</b>: about <b>' + paceAt(efAt(0)) + '</b> → <b>' + paceAt(efAt(1)) +
         '/km</b> across these runs, read off the fitted line.</p>';
     }
+    /* the last few runs against the four weeks before them (v5.24): a fact */
+    function recentHTML(list, signed) {
+      const r = DB.efRecent(list), c = PLAN.efRecent;
+      if (!r || !c) return '';
+      const parts = String(c.text).replace('{n}', r.n).replace('{m}', r.m).split('{pct}');
+      return '<p class="ef-pace ef-recent">' + esc(parts[0]) + '<b>' + signed(r.pct) + '</b>' + esc(parts[1] || '') + '</p>';
+    }
     function sparkFor(cls, label) {
       const eligible = entries.filter(e => e.cls === cls && !e.tooHot && !e.x && e.iso <= todayISO() && e.efTrend != null)
         .map(e => ({ ...e, ef: e.efTrend }));
@@ -5525,7 +5546,7 @@
         date(pts[pts.length-1].iso) + '</text></svg>' +
         '<div class="ef-reading"><b>' + signed(chart.change) + '</b><span>Fitted change · last ' + pts.length +
         ' runs' + (pts.length < 4 ? '<br>Too few runs to call a trend' : '') + '</span></div>' +
-        paceAtHrHTML(chart) +
+        paceAtHrHTML(chart) + recentHTML(eligible, signed) +
         '<p class="ef-explain">Reference: EF ' + chart.reference.ef.toFixed(3) + ' on ' + esc(fmtShort(chart.reference.iso)) +
         '. Higher means more speed per heartbeat.</p>' +
         '<details class="ef-data"><summary>Values &amp; comparison</summary><p>The line joins recorded runs, spaced by date. ' +

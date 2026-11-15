@@ -1548,6 +1548,42 @@ async function racePacing() {
   await t.ctx.close();
 }
 
+/* v5.24: a run whose heart rate sat above the stored max is said on the
+   log, with the way to the zones; the efficiency chart states the last
+   three runs against the four weeks before. Fixture zones 50/190. */
+async function maxAndRecent() {
+  console.log('· a heart rate above the stored max · the recent efficiency reading');
+  const run = (hrSeconds, more) => ({ 'runlog-2026-11-11': Object.assign({ sec: 3300, hr: 158, km: 10, cls: 'quality', stream: { source: 'Strava', hrSeconds, coveredSec: 3300, sec: 3300, decPct: null, splitSec: 12, halves: [], reps: { n: 2, sec: 900, list: [] } } }, more || {}) });
+  let t = await open('2026-11-11', '19:10', Object.assign({}, SEED, run([[150, 3000], [185, 270], [192, 20], [194, 10]])));
+  const said = await text(t.page, '.runlogger .max-seen');
+  check(/spent 10 s at 194 bpm or above, and your stored max is 190/.test(said) && /counting footsteps/.test(said), 'a run above the stored max says what it held, and the caveat: ' + said);
+  check((await t.json('hr')).max === 190, 'the max itself is left alone');
+  await t.page.click('.runlogger .h-maxseen'); await t.page.waitForTimeout(300);
+  check(await t.page.evaluate(() => { const z = document.getElementById('ref-zones'); return !!z && z.open; }), 'its button opens the heart-rate zones on Reference');
+  noErrors(t, 'max seen');
+  await t.ctx.close();
+  t = await open('2026-11-11', '19:10', Object.assign({}, SEED, run([[150, 3000], [185, 290], [192, 6]])));
+  check(!(await t.page.$('.runlogger .max-seen')), 'six seconds over is a spike: nothing is said');
+  await t.ctx.close();
+  t = await open('2026-11-11', '19:10', Object.assign({}, SEED, run([[150, 3000], [185, 270], [194, 30]], { x: true })));
+  check(!(await t.page.$('.runlogger .max-seen')), 'nor on a run left out of trends');
+  await t.ctx.close();
+  /* six easy runs: three in late October, three in November a little less efficient */
+  const easy = { 'runlog-2026-10-20': { sec: 2520, hr: 145, km: 7 }, 'runlog-2026-10-22': { sec: 1800, hr: 145, km: 5 }, 'runlog-2026-10-27': { sec: 2520, hr: 145, km: 7 },
+    'runlog-2026-11-03': { sec: 2640, hr: 146, km: 7 }, 'runlog-2026-11-05': { sec: 1890, hr: 146, km: 5 }, 'runlog-2026-11-10': { sec: 3020, hr: 146, km: 8 } };
+  t = await open('2026-11-11', '12:10', { hr: SEED.hr, ...easy }, 'ref');
+  await t.page.evaluate(() => document.querySelectorAll('details').forEach((d) => { d.open = true; }));
+  const recent = await text(t.page, '.ef-chart.ef-easy .ef-recent');
+  check(/^Last 3 runs: [−-]\d+\.\d% against the 3 in the four weeks before them\.$/.test(recent.trim()), 'the easy chart states the last three against the four weeks before: ' + recent);
+  check(/[−-]5\.\d%/.test(recent), 'by the medians of the two sets: ' + recent);
+  noErrors(t, 'recent efficiency');
+  await t.ctx.close();
+  t = await open('2026-11-11', '12:10', SEED, 'ref');
+  await t.page.evaluate(() => document.querySelectorAll('details').forEach((d) => { d.open = true; }));
+  check(!(await t.page.$('.ef-recent')), 'with nothing in the four weeks before, the line is not drawn');
+  await t.ctx.close();
+}
+
 async function strength() {
   console.log('· the Strength journey and per-session weights');
   const lateral = [];
@@ -2036,7 +2072,7 @@ async function offline() {
   try {
     /* --only=name[,name] runs just those (a quicker loop while working on one) */
     const only = (process.argv.find((x) => x.startsWith('--only=')) || '').slice(7).split(',').filter(Boolean);
-    for (const run of [missedRun, moves, restingHr, trendsAndBackup, marathonPace, weekShape, cinema, layouts, coherence, batchOne, batchTwo, repsReadback, mpBlockImport, racePacing, strength, moments, fuel, strava, update, sweep, offline]) if (!only.length || only.includes(run.name)) await run();
+    for (const run of [missedRun, moves, restingHr, trendsAndBackup, marathonPace, weekShape, cinema, layouts, coherence, batchOne, batchTwo, repsReadback, mpBlockImport, racePacing, maxAndRecent, strength, moments, fuel, strava, update, sweep, offline]) if (!only.length || only.includes(run.name)) await run();
   } catch (e) { fails++; console.error(e); }
   await browser.close(); server.close();
   console.log('\n' + passes + ' passed, ' + fails + ' failed · Chromium mobile viewport, not a physical iPhone');

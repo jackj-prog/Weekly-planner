@@ -2880,3 +2880,22 @@ Same round ("Continue"). Functional; reuses the v5.22 ledger.
   (four more fields for a verdict the runner already knows on the track);
   the easy-efficiency line still waits on the owner's yes or no.
 
+## Above the stored max · recent efficiency — v5.24.0, 15 November (Claude)
+
+Same round. Two readings from data already stored; existing styles.
+
+- **Max seen.** `DB.maxSeen(hrSeconds, max, holdSec)`: the highest bpm
+  with at least `holdSec` (10) seconds at or above it, only when over
+  the stored max. `maxSeenHTML(e)` in the logged run (not for `x` runs):
+  a `.h-dc.rep-hint.max-seen` line and an `.h-zoneset.h-maxseen` button
+  wired to `gotoZones()` (the hero's "Zones not set" button uses the
+  same helper now). Words in `PLAN.zoneModel.seen`. The max is never
+  written by this.
+- **Recent efficiency.** `DB.efRecent(list)`: median of the last 3
+  against the median of those in the 28 days before the first of them
+  (at least 3), or null. `recentHTML` adds one `.ef-pace.ef-recent` line
+  to each class's chart on Reference. This is the "easy efficiency under
+  the norm" signal asked about twice without an answer: built as a fact
+  on the chart, with no advisory on Today.
+- **Tests.** build +12, interactions `maxAndRecent()` (10).
+

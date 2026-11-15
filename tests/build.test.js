@@ -2239,6 +2239,28 @@ section('a race’s pacing, read from its track (v5.23)');
   const appSrc = require('fs').readFileSync(path.join(__dirname, '../js/app.js'), 'utf8');
   ok(/key !== 'hr' && base && near\(km, base\.km\) && near\(sec, base\.sec\)/.test(appSrc), 'the correction is measured against the track’s own numbers, never the last edit');
 }
+/* ---- a heart rate above the stored max · the recent efficiency reading (v5.24) ---- */
+section('a run above the stored max · recent efficiency (v5.24)');
+{
+  const m = PLAN.zoneModel.seen;
+  const seen = DB.maxSeen([[150, 600], [188, 30], [191, 6], [193, 5], [196, 2]], 190, m.holdSec);
+  ok(seen && seen.bpm === 191 && seen.sec === 13, 'the highest heart rate held for ' + m.holdSec + ' s, when it is over the max: ' + JSON.stringify(seen));
+  ok(DB.maxSeen([[150, 600], [191, 4]], 190, m.holdSec) === null, 'a few seconds over is a spike, not a max');
+  ok(DB.maxSeen([[150, 600], [189, 40], [190, 30]], 190, m.holdSec) === null, 'at or under the stored max, nothing is said');
+  ok(DB.maxSeen([[150, 600], [300, 60]], 190, m.holdSec) === null && DB.maxSeen(null, 190, 10) === null && DB.maxSeen([[195, 60]], 0, 10) === null, 'an impossible reading, no distribution or no max: nothing');
+  ok(DB.maxSeen([[196, 12], [150, 600]], 190, m.holdSec).bpm === 196, 'the distribution need not be sorted');
+  ok(/\{sec\}/.test(m.text) && /\{bpm\}/.test(m.text) && /\{max\}/.test(m.text) && /footsteps/.test(m.text) && m.button, 'the prompt names the reading, the stored max and the cadence-lock caveat');
+  const appSrc = require('fs').readFileSync(path.join(__dirname, '../js/app.js'), 'utf8');
+  ok(!/writeJSON\('hr'[^)]*seen/.test(appSrc) && /h-maxseen/.test(appSrc), 'it points at the zones; it never rewrites the max itself');
+
+  const c = PLAN.efRecent, mk = (iso, ef) => ({ iso, ef });
+  const down = DB.efRecent([mk('2026-10-20', 1.2), mk('2026-10-27', 1.21), mk('2026-11-01', 1.19), mk('2026-11-05', 1.15), mk('2026-11-10', 1.14), mk('2026-11-12', 1.16)]);
+  ok(down && down.n === 3 && down.m === 3 && Math.abs(down.pct - (1.15 / 1.2 - 1) * 100) < 1e-9, 'the last three against the four weeks before them, by medians: ' + JSON.stringify(down));
+  ok(DB.efRecent([mk('2026-10-20', 1.2), mk('2026-10-27', 1.21), mk('2026-11-05', 1.15), mk('2026-11-10', 1.14), mk('2026-11-12', 1.16)]) === null, 'too few runs before them: no reading');
+  ok(DB.efRecent([mk('2026-08-01', 1.2), mk('2026-08-03', 1.21), mk('2026-08-05', 1.19), mk('2026-11-05', 1.15), mk('2026-11-10', 1.14), mk('2026-11-12', 1.16)]) === null, 'runs older than four weeks are not the norm');
+  ok(DB.efRecent([mk('2026-11-12', 1.16), mk('2026-10-20', 1.2), mk('2026-11-10', 1.14), mk('2026-10-27', 1.21), mk('2026-11-05', 1.15), mk('2026-11-01', 1.19)]).pct === down.pct, 'order in does not matter');
+  ok(c.last === 3 && c.days === 28 && /\{pct\}/.test(c.text) && !/should|must|ease|rest/i.test(c.text), 'it states the fact and gives no instruction');
+}
 /* ---- result ---- */
 // Chart geometry is part of correctness, not just appearance.
 require('./ef-chart.test.js');

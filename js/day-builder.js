@@ -650,6 +650,33 @@
       hi: Math.round(rest + r * z.hi),
     }));
   }
+  /* The highest heart rate a run held, when it is over the stored max
+     (PLAN.zoneModel.seen, v5.24): the largest bpm with at least holdSec
+     seconds at or above it in the run's own distribution. */
+  function maxSeen(hrSeconds, max, holdSec) {
+    if (!Array.isArray(hrSeconds) || !(max > 0) || !(holdSec > 0)) return null;
+    const pairs = hrSeconds.filter((p) => Array.isArray(p) && p[0] > 0 && p[0] <= 250 && p[1] > 0).sort((a, b) => b[0] - a[0]);
+    let acc = 0;
+    for (const [bpm, sec] of pairs) {
+      if (bpm <= max) return null;
+      acc += sec;
+      if (acc >= holdSec) return { bpm, sec: Math.round(acc) };
+    }
+    return null;
+  }
+  /* The last few runs of a class against the four weeks before them
+     (PLAN.efRecent, v5.24): medians, so one odd day moves neither. */
+  function efRecent(list) {
+    const c = PLAN.efRecent;
+    if (!c || !Array.isArray(list)) return null;
+    const pts = list.filter((p) => p && p.ef > 0 && /^\d{4}-\d{2}-\d{2}$/.test(p.iso)).slice().sort((a, b) => (a.iso < b.iso ? -1 : 1));
+    if (pts.length < c.last + c.min) return null;
+    const recent = pts.slice(-c.last), from = addDays(recent[0].iso, -c.days);
+    const prior = pts.slice(0, -c.last).filter((p) => p.iso >= from);
+    if (prior.length < c.min) return null;
+    const med = (a) => { const v = a.map((p) => p.ef).sort((x, y) => x - y), n = v.length; return n % 2 ? v[(n - 1) / 2] : (v[n / 2 - 1] + v[n / 2]) / 2; };
+    return { n: recent.length, m: prior.length, pct: (med(recent) / med(prior) - 1) * 100 };
+  }
   /* Which zone a given average HR fell in — null if zones aren't set. */
   function zoneOf(hr, rest, max) {
     const zs = hrZones(rest, max);
@@ -1475,7 +1502,7 @@
     fmtPaceSec, parsePace, runClass, logEstimate, seasonShape, trainingJourney, logVerdict, adjustPace,
     hrZones, zoneOf, decoupling, decoupleVerdict, trendPct, bandPlace, carbRate,
     liftDay, liftHistory, lastLift, withLift, strengthJourney, plannedShare, validBody, bmrOf, energyTarget, macroTargets, validEaten,
-    isMpSession, mpSegmentKm, mpTailKm, mpBlockSpec, repSpec, repReading, raceSplits, raceEquivalents, mpShape, mpStep, mpEarned, raceAnchor, setRaceHalf, racePlan, raceClock, sunTimes, moonPhase, skyPlace, lightAt, lightLevel, sunAltitude, sunLongitude, moonArc, moonUp, runSky, mpVerdict, easyPartEf,
+    isMpSession, mpSegmentKm, mpTailKm, mpBlockSpec, repSpec, repReading, raceSplits, raceEquivalents, maxSeen, efRecent, mpShape, mpStep, mpEarned, raceAnchor, setRaceHalf, racePlan, raceClock, sunTimes, moonPhase, skyPlace, lightAt, lightLevel, sunAltitude, sunLongitude, moonArc, moonUp, runSky, mpVerdict, easyPartEf,
     parseLocalDate, toISO, addDays, daysBetween, parseHM, fmtHM,
   };
 });

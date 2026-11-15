@@ -764,6 +764,15 @@ const PLAN = {
     },
   },
 
+  /* The efficiency chart's recent reading (v5.24): the median of the last
+     few runs of a class against the median of the runs in the four weeks
+     before them. A fact beside the fitted line, not an instruction: heat,
+     route and a hard week all move it. */
+  efRecent: {
+    last: 3, days: 28, min: 3,
+    text: 'Last {n} runs: {pct} against the {m} in the four weeks before them.',
+  },
+
   /* A race's pacing, read from its imported track (v5.23). Each full
      kilometre's time, or 5 km blocks beyond blockFromKm, set against the
      run's own average: the watch's kilometres are not the course's, but
@@ -1027,6 +1036,19 @@ const PLAN = {
      overstates true intensity at the easy end. */
   zoneModel: {
     method: '% of heart-rate reserve (Karvonen) — max minus rest, not % of max',
+    /* A logged run whose imported heart rate sat above the stored max
+       (v5.24): every zone is scaled from that number, so the log says so
+       and points at the place to change it. It never changes it itself:
+       `measure` below is why (a wrist sensor can lock onto cadence). */
+    seen: {
+      holdSec: 10,   // seconds at or above a heart rate for it to count as held
+      text:
+        'This run spent {sec} s at {bpm} bpm or above, and your stored max ' +
+        'is {max}. If the trace climbed smoothly into it, raise your max: ' +
+        'every zone is scaled from it. If it jumped there and held, the ' +
+        'watch was counting footsteps.',
+      button: 'Review your max HR',
+    },
     note: 'A low resting HR makes %max flatter the easy end. HRR is the honest one.',
     /* How to know a max reading is real. This number scales every zone in
        the app, so a bad one poisons months of prescription — and the two
