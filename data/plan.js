@@ -764,6 +764,21 @@ const PLAN = {
     },
   },
 
+  /* The tune-up half's own log sets race pace (rule 7, v5.25). Logging the
+     run and entering the result in the recalibrator were two acts, and
+     race day is only re-paced by the second; the log now offers its time
+     in one tap. It is offered, never taken: the watch's time over the
+     watch's distance may not be the result. */
+  tuneUp: {
+    minKm: 20.5, maxKm: 22,
+    ask: 'This is the tune-up half: its time sets race pace (rule 7).',
+    set: 'Set {time} as the tune-up result',
+    done: 'Tune-up result {time}: {target}.',
+    differs: 'The saved tune-up result is {saved}; this log reads {time}.',
+    use: 'Use {time} instead',
+    where: 'Change it on Reference, in the recalibrator.',
+  },
+
   /* The efficiency chart's recent reading (v5.24): the median of the last
      few runs of a class against the median of the runs in the four weeks
      before them. A fact beside the fitted line, not an instruction: heat,

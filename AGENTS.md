@@ -2899,3 +2899,21 @@ Same round. Two readings from data already stored; existing styles.
   on the chart, with no advisory on Today.
 - **Tests.** build +12, interactions `maxAndRecent()` (10).
 
+## The two key days, closed — v5.25.0, 16 November (Claude)
+
+Same round. Existing styles (`.h-dc.rep-hint`, `.h-zoneset`).
+
+- **Tune-up result from the log.** `tuneUpHTML(iso, e)` on the HALF key
+  event's date, for a log of `PLAN.tuneUp.minKm`–`maxKm`, not `x`, whose
+  time `parseHalf` accepts. Three states from the raw `recal` string:
+  none (ask + "Set … as the tune-up result"), equal (what it set, via
+  `DB.raceAnchor`), different ("Use … instead"). The button writes
+  `recal` and re-renders; `render()` already feeds it to
+  `DB.setRaceHalf`. Nothing is written while drawing.
+- **Race import note.** `Strava.brief` carries `elapsed`,
+  `fromStreams` returns `elapsedSec`; `raceImportNote(day, pv)` appends
+  to the Strava import note on race-class days only: moving vs elapsed
+  when 5 s or more apart, and a distance within `keepTrackWithin` of the
+  plan's that differs from it. The form is still filled with moving time.
+- **Tests.** build +7, strava (elapsed), interactions `raceLoop()` (15).
+

@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  const APP_VERSION = '5.24.0';
+  const APP_VERSION = '5.25.0';
   const DB = window.DayBuilder;
 
   const CAT_VAR = {
@@ -1096,6 +1096,41 @@
     return '<div class="h-dc rep-hint max-seen">' + esc(String(m.text).replace('{sec}', seen.sec).replace('{bpm}', seen.bpm).replace('{max}', h.max)) + '</div>' +
       '<button class="h-zoneset h-maxseen">' + esc(m.button) + ' <span aria-hidden="true">↗</span></button>';
   }
+  /* The tune-up half's log offers its time as the result that sets race
+     pace (rule 7, v5.25, PLAN.tuneUp): one tap, never taken unasked. */
+  function tuneUpISO() {
+    const ev = (PLAN.keyEvents || []).find((k) => /HALF/i.test(k.label));
+    return ev ? DB.addDays(PLAN.blocks[0].start, (ev.wk - 1) * 7 + ev.di) : null;
+  }
+  function tuneUpHTML(iso, e) {
+    const c = PLAN.tuneUp;
+    if (!c || iso !== tuneUpISO() || e.x || !(e.km >= c.minKm && e.km <= c.maxKm)) return '';
+    const time = recordTime(e.sec);
+    if (!parseHalf(time)) return '';
+    const saved = readJSONSafeString('recal'), savedSec = parseHalf(saved), a = DB.raceAnchor(savedSec);
+    const line = (t) => '<div class="h-dc rep-hint tune-up">' + esc(t) + '</div>';
+    const btn = (t) => '<button class="h-zoneset h-tuneup" data-half="' + esc(time) + '">' + esc(String(t).replace('{time}', time)) + ' <span aria-hidden="true">↗</span></button>';
+    if (!savedSec) return line(c.ask) + btn(c.set);
+    if (savedSec === Math.round(e.sec)) return line(String(c.done).replace('{time}', time).replace('{target}', a ? String(a.target).replace(/-/g, '\u2011') : '') + ' ' + c.where);
+    return line(String(c.differs).replace('{saved}', recordTime(savedSec)).replace('{time}', time) + ' ' + c.where) + btn(c.use);
+  }
+  /* What to check when a race comes in from Strava (v5.25): the clock, and
+     the course. Moving time leaves a stop out; a race does not. */
+  function raceImportNote(day, pv) {
+    const r = day.run, v = pv.values;
+    if (!r || DB.runClass(r) !== 'race') return '';
+    let note = '';
+    if (pv.elapsedSec > 0 && v.sec > 0 && pv.elapsedSec - v.sec >= 5) {
+      note += ' Strava’s moving time is ' + recordTime(v.sec) + ' and its elapsed time ' + recordTime(pv.elapsedSec) +
+        ': a race is timed by the clock, so check which is yours.';
+    }
+    const plan = r.run.km, within = PLAN.logModel.keepTrackWithin || 0;
+    if (plan > 0 && v.km > 0 && v.km !== plan && Math.abs(v.km / plan - 1) <= within) {
+      note += ' The watch measured ' + loggedDistance(v.km) + ' km against the plan’s ' + loggedDistance(plan) +
+        ': on a measured course, put the distance right (the analysis is kept).';
+    }
+    return note;
+  }
   /* A race's pacing from its imported track (v5.23, PLAN.splitCheck) */
   function racePacingHTML(day, e) {
     const c = PLAN.splitCheck, r = day.run;
@@ -1335,7 +1370,7 @@
       }
       const dec = e.stream ? (Number.isFinite(e.stream.decPct) ? {pct:e.stream.decPct} : null) : DB.decoupling(e.km || km, e.sec, e.hr, e.halfPaceSec, e.hr2);
       const dv = dec ? DB.decoupleVerdict(dec.pct) : null;
-      logHTML += mpCheckHTML(day, e) + repCheckHTML(day, e) + racePacingHTML(day, e) + raceEquivHTML(day, e) + maxSeenHTML(e);
+      logHTML += tuneUpHTML(iso, e) + mpCheckHTML(day, e) + repCheckHTML(day, e) + racePacingHTML(day, e) + raceEquivHTML(day, e) + maxSeenHTML(e);
       if (dv && (e.cls || (r ? DB.runClass(r) : 'unclassified')) === 'long' && !(r && DB.isMpSession(r.title))) {
         logHTML += '<div class="h-dc ' + dv.band + '"><b>' + dec.pct.toFixed(1) +
           '%</b> decoupling · ' + esc(dv.text) + '</div>';
@@ -1371,6 +1406,11 @@
         wrap.insertAdjacentHTML('beforeend', logHTML);
         const mz = wrap.querySelector('.h-maxseen');
         if (mz) mz.addEventListener('click', gotoZones);
+        const tu = wrap.querySelector('.h-tuneup');
+        if (tu) tu.addEventListener('click', () => {
+          try { localStorage.setItem('recal', tu.dataset.half); } catch (err) { return; }
+          render();
+        });
         const share = wrap.querySelector('.h-share');
         if (share && day.run) share.addEventListener('click', () => shareRunCard(day, iso));
         else if (share) share.remove();
@@ -1571,7 +1611,7 @@
         /* the feels-like temperature is the owner's to add: a watch's own
            sensor reads the wrist, not the air (§10) */
         applyPreview(pv, 'Imported from Strava · ' + pv.name + '. Check the numbers, add the feels-like temperature, then Save run.' +
-          (pv.values.mpPaceSec ? ' ' + mpFoundText(pv.values) + '.' : '') +
+          (pv.values.mpPaceSec ? ' ' + mpFoundText(pv.values) + '.' : '') + raceImportNote(day, pv) +
           (pv.warnings.length ? ' ' + pv.warnings.join(' ') : ''));
       }, svFail);
     };

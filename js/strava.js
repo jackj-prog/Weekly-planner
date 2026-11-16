@@ -154,6 +154,8 @@
   function brief(a) {
     return { id: a.id, name: String(a.name || 'Run').slice(0, 80), start: String(a.start_date_local || '').slice(11, 16),
       date: localDate(a.start_date_local), km: a.distance / 1000, sec: a.moving_time,
+      /* the clock from start to stop: what a race is timed by (v5.25) */
+      elapsed: a.elapsed_time > 0 ? a.elapsed_time : null,
       hr: a.has_heartrate && a.average_heartrate > 0 ? a.average_heartrate : null, manual: !!a.manual };
   }
   const series = (streams, key) => {
@@ -190,7 +192,7 @@
       warnings.push(run.manual ? 'A manual entry on Strava has no samples, so there is no half-run analysis.' : 'Strava has no samples for this run, so there is no half-run analysis.');
     }
     if (!values.hr) warnings.push('No heart rate on Strava for this run.');
-    return { values, stream, warnings, date: run.date, source: 'Strava', name: run.name };
+    return { values, stream, warnings, date: run.date, source: 'Strava', name: run.name, elapsedSec: run.elapsed || null };
   }
   async function importRun(run, opts) {
     const streams = run.manual ? null : await api('/activities/' + encodeURIComponent(run.id) + '/streams?' +

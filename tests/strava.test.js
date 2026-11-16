@@ -143,6 +143,14 @@ module.exports = (async () => {
     assert.equal(S.fromStreams(long, st, {}).values.mpKm, undefined);
   }
 
+  // the clock from start to stop travels with the run: a race is timed by it (v5.25)
+  {
+    const b = S.brief({ id: 5, name: 'TT', sport_type: 'Run', start_date_local: '2026-11-21T09:31:00Z', distance: 5060, moving_time: 1190, elapsed_time: 1236, has_heartrate: true, average_heartrate: 178 });
+    assert.deepEqual([b.sec, b.elapsed], [1190, 1236]);
+    assert.equal(S.brief({ id: 6, start_date_local: '2026-11-21T09:31:00Z', distance: 5000, moving_time: 1200 }).elapsed, null);
+    assert.equal(S.fromStreams(b, null, {}).elapsedSec, 1236);
+  }
+
   // disconnect removes keys and tokens and tells Strava
   calls = []; answer = () => ({ status: 200, body: {} });
   S.forget();

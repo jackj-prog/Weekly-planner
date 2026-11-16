@@ -1584,6 +1584,70 @@ async function maxAndRecent() {
   await t.ctx.close();
 }
 
+/* v5.25: the tune-up half's log offers its time as the result that sets
+   race pace; a race imported from Strava is asked about its clock and its
+   course. Invented figures. */
+async function raceLoop() {
+  console.log('· the tune-up log sets race pace · a race import asks about the clock');
+  const half = (sec, more) => ({ 'runlog-2026-12-13': Object.assign({ sec, hr: 172, km: 21.1, cls: 'race' }, more || {}) });
+  /* Sun 13 Dec, the half logged, nothing in the recalibrator */
+  let t = await open('2026-12-13', '12:30', Object.assign({}, SEED, half(5590)));
+  check(/This is the tune-up half: its time sets race pace \(rule 7\)/.test(await text(t.page, '.runlogger .tune-up')), 'the tune-up’s log says what its time does: ' + await text(t.page, '.runlogger .tune-up'));
+  check(/^Set 1:33:10 as the tune-up result/.test((await text(t.page, '.runlogger .h-tuneup')).trim()) && !(await t.ls('recal')), 'and offers it; nothing is set until the tap');
+  await t.page.click('.runlogger .h-tuneup'); await t.page.waitForTimeout(300);
+  check(await t.ls('recal') === '1:33:10', 'one tap sets the result: ' + await t.ls('recal'));
+  const done = await text(t.page, '.runlogger .tune-up');
+  check(/Tune-up result 1:33:10: sub.3:20 · race 4:44\/km\. Change it on Reference/.test(done) && !(await t.page.$('.runlogger .h-tuneup')), 'the log then says what it set: ' + done);
+  await t.page.click('[data-nav="more"]'); await t.page.click('[data-nav="ref"]'); await t.page.waitForTimeout(300);
+  check(/Your 1:33:10 half set it/.test(await text(t.page, '.race-card .rc-set')), 'and race day reads it (rule 7): ' + await text(t.page, '.race-card .rc-set'));
+  noErrors(t, 'tune-up result');
+  await t.ctx.close();
+  /* a time tried in the recalibrator beforehand is not the result */
+  t = await open('2026-12-13', '12:30', Object.assign({}, SEED, half(5840), { recal: '1:34:00' }));
+  const diff = await text(t.page, '.runlogger .tune-up');
+  check(/The saved tune-up result is 1:34:00; this log reads 1:37:20/.test(diff) && /^Use 1:37:20 instead/.test((await text(t.page, '.runlogger .h-tuneup')).trim()), 'a different saved time is shown beside the log’s: ' + diff);
+  await t.page.click('.runlogger .h-tuneup'); await t.page.waitForTimeout(300);
+  check(await t.ls('recal') === '1:37:20' && /sub.3:30/.test(await text(t.page, '.runlogger .tune-up')), 'using the log’s time re-reads the target: ' + await text(t.page, '.runlogger .tune-up'));
+  await t.ctx.close();
+  /* not the half's distance, left out of trends, or another day: no offer */
+  t = await open('2026-12-13', '12:30', Object.assign({}, SEED, half(5590, { km: 18 })));
+  check(!(await t.page.$('.runlogger .tune-up')), 'a run cut short is not offered as a half');
+  await t.ctx.close();
+  t = await open('2026-12-13', '12:30', Object.assign({}, SEED, half(5590, { x: true })));
+  check(!(await t.page.$('.runlogger .tune-up')), 'nor one left out of trends');
+  await t.ctx.close();
+  t = await open('2026-09-20', '12:30', Object.assign({}, SEED, { 'runlog-2026-09-20': { sec: 7700, hr: 150, km: 21.1 } }));
+  check(!(await t.page.$('.runlogger .tune-up')), 'a 21 km long run on another day is not the tune-up');
+  await t.ctx.close();
+  /* the time trial comes in from Strava with a stop in it, measured long */
+  const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Allow-Methods': 'GET, POST' };
+  const connected = { strava: { id: '12345', secret: 'a1'.repeat(20), access: 'acc', refresh: 'ref', expires: 4102444800, scope: 'read,activity:read_all', since: '2026-10-01' } };
+  const serve = (t, act) => t.ctx.route('https://www.strava.com/**', (r) => { const u = new URL(r.request().url());
+    const json = (body) => r.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify(body) });
+    if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
+    if (u.pathname === '/api/v3/athlete/activities') return json([act]);
+    if (/\/streams$/.test(u.pathname)) { const n = act.moving_time, tt = [], dd = [], hh = []; for (let i = 0; i <= n; i++) { tt.push(i); dd.push(Math.round(act.distance * i / n * 10) / 10); hh.push(176); }
+      return json({ time: { data: tt }, distance: { data: dd }, heartrate: { data: hh }, moving: { data: tt.map(() => true) } }); }
+    return r.fulfill({ status: 404, headers: cors, body: '{}' }); });
+  const importIt = async (t) => { await t.page.click('.hero .h-log'); await t.page.click('.log-sv-go');
+    await t.page.waitForFunction(() => /Imported from Strava/.test((document.querySelector('.runlogger .log-note') || {}).textContent || ''), null, { timeout: 8000 }).catch(() => {}); };
+  t = await open('2026-11-21', '12:10', Object.assign({}, SEED, connected));
+  await serve(t, { id: 41, name: 'Track TT', sport_type: 'Run', start_date_local: '2026-11-21T09:31:00Z', distance: 5060, moving_time: 1190, elapsed_time: 1236, has_heartrate: true, average_heartrate: 176 });
+  await importIt(t);
+  let note = await text(t.page, '.runlogger .log-note');
+  check(/moving time is 19:50 and its elapsed time 20:36: a race is timed by the clock/.test(note), 'a race with a stop in it is asked which clock is its own: ' + note);
+  check(/watch measured 5\.06 km against the plan’s 5: on a measured course, put the distance right/.test(note), 'and a distance a little off the plan’s is pointed out: ' + note);
+  noErrors(t, 'race import');
+  await t.ctx.close();
+  /* an easy day's stop at a crossing is nobody's business */
+  t = await open('2026-11-17', '19:30', Object.assign({}, SEED, connected));
+  await serve(t, { id: 42, name: 'Easy', sport_type: 'Run', start_date_local: '2026-11-17T17:12:00Z', distance: 7040, moving_time: 2760, elapsed_time: 2850, has_heartrate: true, average_heartrate: 146 });
+  await importIt(t);
+  note = await text(t.page, '.runlogger .log-note');
+  check(/Imported from Strava/.test(note) && !/timed by the clock/.test(note) && !/measured course/.test(note), 'an easy run is asked neither: ' + note);
+  await t.ctx.close();
+}
+
 async function strength() {
   console.log('· the Strength journey and per-session weights');
   const lateral = [];
@@ -2072,7 +2136,7 @@ async function offline() {
   try {
     /* --only=name[,name] runs just those (a quicker loop while working on one) */
     const only = (process.argv.find((x) => x.startsWith('--only=')) || '').slice(7).split(',').filter(Boolean);
-    for (const run of [missedRun, moves, restingHr, trendsAndBackup, marathonPace, weekShape, cinema, layouts, coherence, batchOne, batchTwo, repsReadback, mpBlockImport, racePacing, maxAndRecent, strength, moments, fuel, strava, update, sweep, offline]) if (!only.length || only.includes(run.name)) await run();
+    for (const run of [missedRun, moves, restingHr, trendsAndBackup, marathonPace, weekShape, cinema, layouts, coherence, batchOne, batchTwo, repsReadback, mpBlockImport, racePacing, maxAndRecent, raceLoop, strength, moments, fuel, strava, update, sweep, offline]) if (!only.length || only.includes(run.name)) await run();
   } catch (e) { fails++; console.error(e); }
   await browser.close(); server.close();
   console.log('\n' + passes + ' passed, ' + fails + ' failed · Chromium mobile viewport, not a physical iPhone');

@@ -2261,6 +2261,17 @@ section('a run above the stored max · recent efficiency (v5.24)');
   ok(DB.efRecent([mk('2026-11-12', 1.16), mk('2026-10-20', 1.2), mk('2026-11-10', 1.14), mk('2026-10-27', 1.21), mk('2026-11-05', 1.15), mk('2026-11-01', 1.19)]).pct === down.pct, 'order in does not matter');
   ok(c.last === 3 && c.days === 28 && /\{pct\}/.test(c.text) && !/should|must|ease|rest/i.test(c.text), 'it states the fact and gives no instruction');
 }
+/* ---- the tune-up's own log sets race pace · a race from Strava (v5.25) ---- */
+section('the tune-up log offers its time · what to check on a race import (v5.25)');
+{
+  const c = PLAN.tuneUp, appSrc = require('fs').readFileSync(path.join(__dirname, '../js/app.js'), 'utf8');
+  ok(c.minKm < 21.0975 && c.maxKm > 21.0975 && c.maxKm - c.minKm < 2, 'only a run of about the half’s distance is offered as the result');
+  for (const k of ['set', 'use']) ok(/\{time\}/.test(c[k]), 'button text ' + k + ' names the time it would set');
+  ok(/rule 7/.test(c.ask) && /\{time\}/.test(c.done) && /\{target\}/.test(c.done) && /\{saved\}/.test(c.differs) && /\{time\}/.test(c.differs) && /Reference/.test(c.where), 'its lines are data and say where the result lives');
+  ok((PLAN.keyEvents || []).filter((k) => /HALF/i.test(k.label)).length === 1, 'the block has exactly one tune-up half to offer it on');
+  ok(/localStorage\.setItem\('recal', tu\.dataset\.half\)/.test(appSrc) && !/setItem\('recal'[^)]*\)[^\n]*tuneUpHTML/.test(appSrc), 'the result is set on the tap, never while drawing');
+  ok(/pv\.elapsedSec - v\.sec >= 5/.test(appSrc) && /DB\.runClass\(r\) !== 'race'\) return ''/.test(appSrc), 'only a race is asked about its clock, and only when the two times differ');
+}
 /* ---- result ---- */
 // Chart geometry is part of correctness, not just appearance.
 require('./ef-chart.test.js');
