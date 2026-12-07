@@ -309,8 +309,9 @@ const PLAN = {
     '4:44/km · 1:35–1:39 → sub-3:30, race 4:55–4:58 · 1:40–1:43 → 3:35–3:38, ' +
     'race 5:05–5:10 · 1:44–1:46 → 3:45, race 5:20 · ~1:50 → 3:55–4:00. ' +
     'Race-day pacing is a gentle negative split — first half slightly easier ' +
-    'than goal. Caveat: the half comes six days after the 60 km peak week, so ' +
-    'the legs will be heavy — read a near-miss generously.',
+    'than goal. Caveat: the half comes two and a half weeks after the ' +
+    'fortnight lost to illness (12–24 Nov), and some of what that cost comes ' +
+    'back by January — read a near-miss generously.',
 
   /* ---- Shoes (§11) ---------------------------------------------------- */
   shoes: [
@@ -319,8 +320,8 @@ const PLAN = {
     { shoe: 'Adidas Adios Pro 4', size: 'UK 10',  job: 'Race + rehearsals only' },
   ],
   pro4Budget:
-    'Pro 4 outings (≈50 km lifetime cap before the race): Wk 23 Tue 5 km ' +
-    'fit-check → optional Wk 25 controlled parkrun → Wk 26 dress rehearsal ' +
+    'Pro 4 outings (≈50 km lifetime cap before the race): Wk 24 Tue 5 km ' +
+    'fit-check (moved from Wk 23, lost to illness) → optional Wk 25 controlled parkrun → Wk 26 dress rehearsal ' +
     '(26 km, last 14–16 @ MP) → Wk 28 sharpener (mid 6–8 @ MP) → race-week ' +
     'shakeout → RACE. Every unplanned easy km in them is bounce borrowed ' +
     'from mile 22.',
@@ -339,7 +340,7 @@ const PLAN = {
   ],
 
   pro4Outings: [
-    { wk: 23, di: 1, km: 5,  label: 'Fit-check (first 5 km of Tue run)' },
+    { wk: 24, di: 1, km: 5,  label: 'Fit-check (first 5 km of Tue run · moved from Wk 23)' },
     { wk: 25, di: 5, km: 5,  label: 'Controlled parkrun', optional: true },
     { wk: 26, di: 6, km: 26, label: 'Dress rehearsal' },
     { wk: 28, di: 6, km: 7,  label: 'Sharpener (mid 6–8 @ MP)' },
@@ -1219,11 +1220,11 @@ const PLAN = {
       { wk: 17, phase: 'build', km: 50, lr: 26, wed: 'Tempo 30 min',   sun: 'Long 26 — 2×5 @ MP',     wedShoe: 'Evo SL', lrShoe: 'Evo SL', notes: 'Swapped with wk 18 — parkrun moved back a week' },
       { wk: 18, phase: 'build', km: 36, lr: 16, wed: 'Easy 5 (race week)', sun: 'Long 16 easy — recovery', wedShoe: 'Ghost', lrShoe: 'Ghost', cutback: true, key: true, noBasketball: true, notes: 'PARKRUN 5K PB Sat' },
       { wk: 19, phase: 'build', km: 54, lr: 28, wed: '6×3 min @ threshold', sun: 'Long 28 — last 10 @ MP', wedShoe: 'Evo SL', lrShoe: 'Evo SL' },
-      { wk: 20, phase: 'build', km: 58, lr: 30, wed: 'Tempo 2×15 min', sun: 'Long 30 — 12 @ MP',      wedShoe: 'Evo SL', lrShoe: 'Evo SL', key: true, notes: 'First 30 km' },
-      { wk: 21, phase: 'build', km: 46, lr: 22, wed: 'Easy + strides', sun: 'Long 22 easy',           wedShoe: 'Evo SL', lrShoe: 'Ghost', cutback: true, key: true, noBasketball: true, notes: '5K TIME TRIAL Sat (the second go)' },
-      { wk: 22, phase: 'build', km: 56, lr: 28, wed: 'Tempo 30 min',   sun: 'Long 28 — last 10 @ MP', wedShoe: 'Evo SL', lrShoe: 'Evo SL', key: true, notes: 'Racer arrives, keep boxed' },
-      { wk: 23, phase: 'build', km: 60, lr: 30, wed: 'Tempo 2×15 min', sun: 'Long 30 — last 12 @ MP (Evo SL)', wedShoe: 'Evo SL', lrShoe: 'Evo SL', key: true, notes: 'Peak volume · Pro 4 fit-check Tue' },
-      { wk: 24, phase: 'build', km: 35, lr: 21, wed: null, sun: null,  key: true, noBasketball: true, notes: 'TUNE-UP half (see §9)' },
+      { wk: 20, phase: 'build', km: 58, lr: 30, wed: 'Tempo 2×15 min', sun: 'Long 30 — 12 @ MP',      wedShoe: 'Evo SL', lrShoe: 'Evo SL', key: true, notes: 'First 30 km · as lived: illness from Thu 12 Nov' },
+      { wk: 21, phase: 'build', km: 46, lr: 22, wed: 'Easy + strides', sun: 'Long 22 easy',           wedShoe: 'Evo SL', lrShoe: 'Ghost', cutback: true, key: true, noBasketball: true, notes: '5K TIME TRIAL Sat (the second go) · as lived: lost to illness' },
+      { wk: 22, phase: 'build', km: 56, lr: 28, wed: 'Tempo 30 min',   sun: 'Long 28 — last 10 @ MP', wedShoe: 'Evo SL', lrShoe: 'Evo SL', key: true, notes: 'Racer arrives, keep boxed · as lived: back from illness Wed 25 Nov' },
+      { wk: 23, phase: 'build', km: 60, lr: 30, wed: 'Tempo 2×15 min', sun: 'Long 30 — last 12 @ MP (Evo SL)', wedShoe: 'Evo SL', lrShoe: 'Evo SL', key: true, notes: 'Peak volume · Pro 4 fit-check Tue · as lived: rebuilding after illness, fit-check moved to Wk 24' },
+      { wk: 24, phase: 'build', km: 35, lr: 21, wed: null, sun: null,  key: true, noBasketball: true, notes: 'TUNE-UP half (see §9) · reads where you are after the illness' },
       { wk: 25, phase: 'build', km: 46, lr: 22, wed: 'Easy',           sun: 'Long 22 easy',           wedShoe: 'Ghost',  lrShoe: 'Ghost', cutback: true, notes: 'Optional Pro 4 parkrun Sat (controlled)' },
       { wk: 26, phase: 'build', km: 56, lr: 26, wed: 'Tempo 20 min',   sun: 'DRESS REHEARSAL 26 km — last 14–16 @ MP (Pro 4)', wedShoe: 'Evo SL', lrShoe: 'Pro 4', key: true, offWork: true, noBasketball: true, notes: 'Off work · Christmas Fri' },
       { wk: 27, phase: 'build', km: 58, lr: 30, wed: 'Easy + strides', sun: 'PEAK 30 km easy/steady (Evo SL) — cap at 3h20, run by time', wedShoe: 'Evo SL', lrShoe: 'Evo SL', key: true, offWork: true, noBasketball: true, notes: 'Off work · NYD Fri' },
@@ -1798,11 +1799,12 @@ const PLAN = {
         },
       },
 
-      /* Week 23 — Tue run opens the Pro 4 exchange window. */
+      /* Week 23 — Tue run was to open the Pro 4 exchange window. As lived
+         (Dec 2026): lost to illness, so the fit-check moved to Wk 24 Tue. */
       23: {
         label: 'Peak volume',
         days: {
-          1: { run: { detailExtra: 'First 5 km are the Pro 4 fit-check — exchange window opens', shoe: 'Pro 4 (first 5 km) → Ghost' } },
+          1: { run: { detailExtra: 'As lived: lost to illness — the Pro 4 fit-check moved to Tue 8 Dec (Wk 24)' } },
         },
       },
 
@@ -1810,7 +1812,8 @@ const PLAN = {
       24: {
         label: 'TUNE-UP HALF',
         days: {
-          1: { run: { km: 6, title: 'Easy 6', detail: 'Tune-up week — easy only' } },
+          1: { run: { km: 6, title: 'Easy 6 — first 5 km the Pro 4 fit-check', shoe: 'Pro 4 (first 5 km) → Ghost',
+            detail: 'Tune-up week — easy only · The first 5 km are the Pro 4 fit-check missed in Wk 23: easy, on a loop past home, then change into the Ghost for the last km · You are checking fit and feel before the dress rehearsal, not testing speed' } },
           2: { run: { km: 5, title: 'Easy 5 + strides', detail: 'A few relaxed strides' } },
           3: { noRun: true, note: 'REST — no run today (race Sunday)' },
           5: { blocks: [
@@ -1829,7 +1832,7 @@ const PLAN = {
           6: { blocks: [
             { t: '07:00', end: '07:30', title: 'Wake · Anki · light breakfast', detail: '~90 min before the gun', cat: 'routine', quiet: true },
             { t: '08:00', end: '08:50', title: 'Travel + warm-up', detail: '2 km easy + strides', cat: 'run', quiet: true },
-            { t: '09:00', end: '11:00', title: 'TUNE-UP HALF — ~21 km, raced honest', detail: 'Evo SL · this sets race pace: under 1:35 → sub-3:20 (4:44/km) · 1:35–1:39 → sub-3:30 (4:55–4:58) · 1:40–1:43 → 3:35–3:38 (5:05–5:10) · 1:44–1:46 → 3:45 (5:20) · enter the time on Reference → the recalibrator', cat: 'run', doable: true, runKm: 21.1, shoe: 'Evo SL' },
+            { t: '09:00', end: '11:00', title: 'TUNE-UP HALF — ~21 km, raced honest', detail: 'Evo SL · this sets race pace: under 1:35 → sub-3:20 (4:44/km) · 1:35–1:39 → sub-3:30 (4:55–4:58) · 1:40–1:43 → 3:35–3:38 (5:05–5:10) · 1:44–1:46 → 3:45 (5:20) · Back from illness: open the first 5 km at 4:35–4:40/km, settle, and race from 10 km — a blown first half tells you nothing about January · log it and tap the time as the tune-up result', cat: 'run', doable: true, runKm: 21.1, shoe: 'Evo SL' },
             { t: '11:00', end: '11:45', title: 'Refuel + shower', cat: 'routine', quiet: true },
             { t: '12:00', end: '17:00', title: 'Easy afternoon', detail: 'Recover — the number is in the bank', cat: 'free', quiet: true },
             { t: '17:00', end: '18:00', title: 'Dinner', cat: 'meal', quiet: true },

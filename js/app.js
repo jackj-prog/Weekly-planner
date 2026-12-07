@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  const APP_VERSION = '5.25.0';
+  const APP_VERSION = '5.25.1';
   const DB = window.DayBuilder;
 
   const CAT_VAR = {

@@ -354,6 +354,7 @@ offline.
 **More from the track (v5.23, the same functional round).** Three things an import now reads. **An MP block that is not a finish:** "Long 30 — 12 @ MP", "2×5 @ MP" and "mid 6–8 @ MP" had to be entered by hand, because only a "last N @ MP" finish could be read off the end of a track. The block is now found wherever it sits, as the stretch of that length run in the least time (`RunStream.findBlock` on a 10 m grid, `DB.mpBlockSpec`, `PLAN.mpCheck.blockStandOut`/`blockTolSec`): it must be 7% quicker than the rest of the run to count, a range is read at its longer end only if the extra kilometres held the pace to 4 s/km, and the import says where it found it ("Marathon-pace segment · km 14–26 · 12 km · 5:11/km · 158 bpm") before filling the segment's three fields. A finish is still read off the end. **A race's pacing:** every import keeps each full kilometre's time (`stream.kmSec`), and a run saved as a race shows them against the run's own average — by the kilometre, or in 5 km blocks past 12 km — with the first split and the two halves judged (`PLAN.splitCheck`, `DB.raceSplits`): "Out 9 s/km quicker than the run's average, and the second half was 11 s/km slower than the first. The start cost the finish." They are the watch's kilometres, read against each other, never against the clock. **A small correction keeps the analysis:** a distance or time put right by no more than 3% against what the track itself measured (a GPS 5.04 km on a measured 5.00; `PLAN.logModel.keepTrackWithin`, `stream.of`) no longer throws the track's analysis away; a bigger change, or a changed heart rate, still does, and the form says which at once.
 **v5.24 (two readings the numbers were already there for).** **A heart rate above the stored max:** every zone is scaled from the max (§4.10), and the verdicts of v5.20–v5.23 all read zones, so a logged run whose imported heart rate spent 10 s or more above the stored max says so on the log ("This run spent 12 s at 193 bpm or above, and your stored max is 190…") with the cadence-lock caveat and a button to the zones on Reference (`PLAN.zoneModel.seen`, `DB.maxSeen`, from the run's own `hrSeconds`). It never changes the max itself; a run left out of trends is not read. **The efficiency chart's recent reading:** beside the fitted line, each class's chart states the median of its last three runs against the median of the runs in the four weeks before them ("Last 3 runs: −4.1% against the 6 in the four weeks before them.", `PLAN.efRecent`, `DB.efRecent`) — a fact where the trend already lives, not an advisory on Today.
 **v5.25 (the two key days, closed).** **The tune-up's own log sets race pace:** logging the half and entering its result in the recalibrator were two acts, and race day is only re-paced by the second (rule 7, v5.20). On the tune-up day a logged run of about the half's distance now offers its time in one tap ("Set 1:33:10 as the tune-up result"), then says what it set ("Tune-up result 1:33:10: sub-3:20 · race 4:44/km"); a different time already saved — one tried beforehand — is shown beside the log's with "Use 1:37:20 instead" (`PLAN.tuneUp`, `tuneUpHTML`). It is offered, never taken: the watch's time over the watch's distance may not be the result. **A race from Strava is asked about its clock and its course:** Strava's moving time leaves a stop out and a race does not, so on a race day the import note names both when they differ by 5 s or more ("moving time is 19:50 and its elapsed time 20:36: a race is timed by the clock, so check which is yours"), and points out a distance within 3% of the plan's that is not the plan's ("measured 5.06 km against the plan's 5: on a measured course, put the distance right"). An easy day is asked neither.
+**v5.25.1 (back from illness, data only):** see §7 "Ill again". The plan ahead is unchanged; the Pro 4 fit-check moves to Tue 8 Dec, the tune-up half opens controlled, its caveat names the illness, and weeks 20–24 carry as-lived notes.
 **v5.17 (the owner's approval):** the Strength journey's column became the rings of an oak, and the journey starts on 12 Oct and runs on without an end — see The Strength journey above.
 **v5.16.2 (the owner's call):** fat and carbs swap roles — fat is a quarter of the day and carbs the rest, never under the day's tier (fat gives way, to 20%, when the tier needs the room). The old split parked every spare calorie of an easy or gym day in fat (33–35% four days a week) and gave the Monday after the long run 4 g/kg of carbs, the day the glycogen goes back in.
 **v5.16.1 (the owner's call):** Monday's anti-extension core is a barbell rollout — round plates, from the knees — because the gym has no ab wheel; same job, same 2×8–12.
@@ -809,6 +810,22 @@ weeks 17 and 18 change places, so the race keeps its cutback, easy days
 and basketball-free Friday, and the build reads 15 · 16 · 17 then the
 cutback — the illness week having been the rest. Block total 1,176.5 km.
 
+**Ill again (Nov 2026, the athlete's call to adjust; the plan stays).**
+Ill from Thu 12 Nov after the wk 20 tempo: nothing until Wed 25 Nov but
+3 km on the 18th, so the wk 20 30 km, all of wk 21 (the 5k time trial
+too) and most of wks 22–23 were lost. Back from 25 Nov: 5.6 easy, 24
+(with MP blocks) on 29 Nov, 4 on 5 Dec and 21.3 on 6 Dec — easy pace and
+heart rate where they were, the MP finish ~5:20–5:40 at the top of Z3
+against 5:13 on 8 Nov. **The weeks ahead are left as written**: from the
+half they already climb 35 → 46 → 56 → 58 with the dress rehearsal and
+the first 30 km still to come, which is the rebuild a fortnight off
+needs, and putting the lost 30s back would cram. Three data changes:
+the **Pro 4 fit-check**, missed on Tue 1 Dec, moves to **Tue 8 Dec**
+(wk 24, the first 5 km of the easy 6); the **tune-up half opens
+controlled** (first 5 km at 4:35–4:40/km, race from 10 km); and its
+caveat now names the illness, not a peak week that did not happen.
+Weeks 20–24 carry as-lived notes.
+
 ## 8. Daily distance algorithm
 
 rest = weekly km − long run.
@@ -969,8 +986,9 @@ The Week 24 half sets race pace: **under 1:35 → sub-3:20, race 4:44 ·
 5:05–5:10 · 1:44–1:46 → 3:45, race 5:20 · ~1:50 → 3:55–4:00.** A
 durable runner earns ~2.10–2.12 × the half. Race-day pacing is a gentle
 negative split — first half slightly easier than goal. Caveat: the
-half comes six days after the 60 km peak week, so the legs will be
-heavy — read a near-miss generously.
+half comes two and a half weeks after the fortnight lost to illness
+(12–24 Nov, §7), and some of what that cost comes back by January —
+read a near-miss generously.
 
 **Easy pace by phase.** A single 6:20–6:50 band for all 30 weeks hid the
 one thing 30 weeks of aerobic work is supposed to move. `band` is the
@@ -1053,8 +1071,8 @@ session being spent on a Thursday.
 | Adidas Evo SL | UK 9.5 | Quality, MP work, peak long run, Oct parkrun |
 | Adidas Adios Pro 4 | UK 10 | **Race + rehearsals only** |
 
-Pro 4 outings (≈50 km lifetime cap before the race): Wk 23 Tue 5 km
-fit-check → optional Wk 25 controlled parkrun → Wk 26 dress rehearsal
+Pro 4 outings (≈50 km lifetime cap before the race): Wk 24 Tue 5 km
+fit-check (moved from Wk 23, lost to illness) → optional Wk 25 controlled parkrun → Wk 26 dress rehearsal
 (26 km, last 14–16 @ MP) → Wk 28 sharpener (mid 6–8 @ MP) → race-week
 shakeout → RACE. Every unplanned easy km in them is bounce borrowed
 from mile 22.
@@ -1217,7 +1235,8 @@ absorbed without a deploy; the plan file stays canonical.
 - Special-week spot checks: Wk 18 Sat = parkrun · Wk 21 Sat = 5k time
   trial · Wk 24 Sun = tune-up
   half · Wk 26 Fri = Christmas rest · Wk 27 Fri = NYD rest · Wk 30 Sun
-  = race protocol · Wk 23 Tue run mentions the Pro 4 fit-check.
+  = race protocol · Wk 23 Tue run mentions the Pro 4 fit-check (as lived:
+  moved) · Wk 24 Tue run carries it.
 - Post-block behaviour: 2027-01-27 resolves to the Recovery block;
   2027-03-01 resolves to defaultWeek; no crash on any date from
   2026-06-01 through 2027-12-31.

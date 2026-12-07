@@ -2272,6 +2272,23 @@ section('the tune-up log offers its time · what to check on a race import (v5.2
   ok(/localStorage\.setItem\('recal', tu\.dataset\.half\)/.test(appSrc) && !/setItem\('recal'[^)]*\)[^\n]*tuneUpHTML/.test(appSrc), 'the result is set on the tap, never while drawing');
   ok(/pv\.elapsedSec - v\.sec >= 5/.test(appSrc) && /DB\.runClass\(r\) !== 'race'\) return ''/.test(appSrc), 'only a race is asked about its clock, and only when the two times differ');
 }
+/* ---- back from illness (Dec 2026, data only) ---- */
+section('back from illness: the fit-check moved, the half read honestly (v5.25.1)');
+{
+  const tue23 = dayOfWeek(23, 1), tue24 = dayOfWeek(24, 1);
+  ok(/As lived/.test(tue23.run.detail) && !/Pro 4/.test(tue23.run.run.shoe), 'wk 23 Tue keeps its history: lost to illness, no Pro 4 km on it');
+  ok(/Pro 4 fit-check/.test(tue24.run.title + tue24.run.detail) && /^Pro 4 \(first 5 km\)/.test(tue24.run.run.shoe) && tue24.run.run.km === 6, 'wk 24 Tue carries the fit-check, on the same 6 km');
+  const fits = PLAN.pro4Outings.filter((o) => /Fit-check/.test(o.label));
+  ok(fits.length === 1 && fits[0].wk === 24 && fits[0].di === 1, 'one fit-check on the odometer, on Tue 8 Dec');
+  ok(/Wk 24 Tue 5 km/.test(PLAN.pro4Budget) && !/Wk 23 Tue/.test(PLAN.pro4Budget), 'the shoe budget says where the fit-check went');
+  ok(/illness/.test(PLAN.recalibration) && !/60 km peak week/.test(PLAN.recalibration) && /near-miss generously/.test(PLAN.recalibration), 'the tune-up caveat names the illness, not a peak week that did not happen');
+  const half = dayOfWeek(24, 6).run;
+  ok(/Back from illness: open the first 5 km at 4:35–4:40\/km/.test(half.detail) && half.run.km === 21.1 && half.run.shoe === 'Evo SL', 'the half opens controlled, same distance, same shoe');
+  /* nothing ahead was crammed back in: the block from the half on is as it was */
+  const rows = PLAN.blocks[0].weekTable, km = (w) => rows.find((r) => r.wk === w).km;
+  ok([24, 25, 26, 27, 28, 29, 30].map(km).join() === '35,46,56,58,40,28,15', 'the rebuild is the plan as written: 35 → 46 → 56 → 58, then the taper');
+  ok(rows.filter((r) => r.wk >= 20 && r.wk <= 24).every((r) => /illness/.test(r.notes)), 'weeks 20–24 say what the illness did');
+}
 /* ---- result ---- */
 // Chart geometry is part of correctness, not just appearance.
 require('./ef-chart.test.js');

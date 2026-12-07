@@ -2917,3 +2917,21 @@ Same round. Existing styles (`.h-dc.rep-hint`, `.h-zoneset`).
   plan's that differs from it. The form is still filled with moving time.
 - **Tests.** build +7, strava (elapsed), interactions `raceLoop()` (15).
 
+## Back from illness — v5.25.1, 7 December (Claude)
+
+The owner was ill from 12 to 24 November (Strava: nothing but 3 km on the
+18th; back with 5.6 km on 25 Nov, 24 km on 29 Nov, 4 + 21.3 km on 5–6 Dec)
+and asked for the plan to be adjusted, or left if it is best left.
+
+- **Left as written:** weeks 24–30. From the half they climb 35 → 46 → 56
+  → 58 with the dress rehearsal and the first 30 km still ahead; the lost
+  30 km runs are not put back.
+- **Data changes (`data/plan.js` only):** `pro4Outings` fit-check wk 23 →
+  wk 24 di 1; `specialWeeks[23].days[1]` as-lived text (no Pro 4 shoe);
+  `specialWeeks[24].days[1]` carries the fit-check and the `Pro 4 (first
+  5 km) → Ghost` shoe; the half's detail opens controlled (4:35–4:40/km
+  for 5 km); `recalibration` caveat names the illness; `pro4Budget`;
+  as-lived notes on weeks 20–24.
+- **Tests:** build +8 ("back from illness"). §15's wk 23 spot check still
+  holds (its text names the fit-check).
+
