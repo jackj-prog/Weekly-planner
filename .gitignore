@@ -6,6 +6,3 @@ node_modules/
 PRIVATE.md
 private/
 *.private.md
-
-# Serena (the code-navigation MCP server) keeps its index and notes here.
-.serena/

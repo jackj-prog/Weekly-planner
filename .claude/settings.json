@@ -1,9 +1,0 @@
-{
-  "enabledMcpjsonServers": ["chrome-devtools", "serena", "open-meteo"],
-  "permissions": {
-    "deny": [
-      "mcp__serena__rename_symbol",
-      "mcp__serena__safe_delete_symbol"
-    ]
-  }
-}
