@@ -2935,3 +2935,26 @@ and asked for the plan to be adjusted, or left if it is best left.
 - **Tests:** build +8 ("back from illness"). §15's wk 23 spot check still
   holds (its text names the fit-check).
 
+
+## MCP servers for agent sessions — 21 December (Claude)
+
+Tooling only: the app's files are unchanged, so no version bump. The owner
+asked for the most useful open-source MCP servers. `.mcp.json` starts three,
+each pinned to a version and none needing a key; cloud sessions load them
+without asking. Never put a credential in `.mcp.json`: the repo is public.
+
+- **chrome-devtools** (`tools/mcp/chrome-devtools.sh`): load traces with the
+  CPU slowed, Lighthouse, console, network. Headless at 390px, a fresh
+  profile each run, usage statistics and CrUX lookups off.
+- **serena**: finds and edits code by symbol. **It cannot see across files
+  here**: `app.js` reaches the day-builder through `window.DayBuilder`, so
+  "find references" on a `DB` function misses its callers in `app.js` and
+  the tests. Grep for `DB.<name>` as well. Its rename and safe-delete tools
+  trust that same list, so `.claude/settings.json` denies them. Its usage
+  report and dashboard are off; its index lives in `.serena/` (ignored).
+  Its instructions about avoiding Read and Edit are advice, not rules.
+- **open-meteo**: forecast and past weather. The environment must allow
+  `api.`, `archive-api.` and `geocoding-api.open-meteo.com`. The free daily
+  limit is counted per IP address, and a cloud session shares its address,
+  so it can be spent before the first call. Look weather up by town, and
+  keep the owner's town out of the repo.
