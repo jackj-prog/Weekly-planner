@@ -952,7 +952,7 @@ const PLAN = {
       carbTiers: [
         { upToMin: 0,   g: 4, label: 'Rest or gym only' },
         { upToMin: 60,  g: 5, label: 'A short session' },
-        { upToMin: 120, g: 6, label: 'Up to two hours' },
+        { upToMin: 120, g: 6, label: 'One to two hours' },
         {               g: 8, label: 'Long-run day', otherwise: 'Over two hours' },
       ],
       race: { g: 10, minKm: 30, label: 'Race day' },
@@ -2203,7 +2203,7 @@ const PLAN = {
   defaultWeek: {
     id: 'default',
     name: 'Standing week',
-    note: 'No active block — v6.4 scaffold. 3 easy hobby runs · 5 gym sessions · lean bulk resumes. Next goal = a new block in data/plan.js.',
+    note: 'No race set. Three easy runs and five gym sessions a week, and the lean bulk.',
     templates: {
       0: [
         { t: '06:45', end: '07:45', title: 'Wake · Anki · breakfast', cat: 'routine', quiet: true },

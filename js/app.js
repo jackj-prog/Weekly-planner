@@ -6,10 +6,20 @@
 (function () {
   'use strict';
 
-  const APP_VERSION = '6.1';
+  const APP_VERSION = '6.2';
   const DB = window.DayBuilder;
 
+  /* The emblem's shape names the activity, so on the day, the clock and the
+     week it needs no colour of its own: sessions one grey, the day's fixed
+     life a quieter one (v6.2). Only the hour-by-hour strips, which have no
+     room for emblems, keep the category hues. */
   const CAT_VAR = {
+    run: 'var(--cat-run)', xt: 'var(--cat-gym)', gym: 'var(--cat-gym)',
+    study: 'var(--cat-gym)', german: 'var(--cat-gym)', work: 'var(--cat-work)',
+    meal: 'var(--cat-work)', free: 'var(--cat-work)', reading: 'var(--cat-gym)',
+    routine: 'var(--cat-routine)',
+  };
+  const CAT_HUE = {
     run: 'var(--cat-run)', xt: 'var(--cat-xt)', gym: 'var(--cat-gym)',
     study: 'var(--cat-study)', german: 'var(--cat-german)', work: 'var(--cat-work)',
     meal: 'var(--cat-meal)', free: 'var(--cat-free)', reading: 'var(--cat-reading)',
@@ -325,13 +335,21 @@
     }
   } catch (e) { /* storage blocked — nothing to migrate */ }
 
-  /* ---- illness mode: rule 5, one tap instead of N ---- */
-  function skipRunDays(fromIso, days) {
+  /* ---- illness mode: rule 5, one tap instead of N ----
+     Everything still to be done on those days that the body would pay for:
+     what is ticked or logged stays, a session moved in goes too, and the race
+     is never skipped by a rule for a week (v6.2). */
+  function skipDays(fromIso, days, cats) {
+    const put = [];
     for (let i = 0; i < days; i++) {
-      const d = DB.addDays(fromIso, i);
-      const day = DB.buildDay(d);
-      if (day.run) setSkip(d, day.run.id, true);
+      const d = DB.addDays(fromIso, i), got = getDone(d), ran = (getRunLogEntry(d) || {}).sec > 0;
+      standingBlocks(DB.buildDay(d)).forEach((b) => {
+        if (!b.doable || cats.indexOf(b.cat) < 0 || got[b.id] || (b.cat === 'run' && (ran || d === PLAN.race.date))) return;
+        setSkip(d, b.id, true);
+        if (getOvr(d).skip[b.id]) put.push([d, b.id, b.cat]);
+      });
     }
+    return put;
   }
 
   /* ---- tiny html helpers ---- */
@@ -343,7 +361,9 @@
   /* the plan shouts its headlines ("DRESS REHEARSAL"); a page says them */
   const soft = (t) => { const x = String(t).toLowerCase().replace(/\b(5k|pb|tt|mp)\b/g, (m) => m.toUpperCase()); return x.charAt(0).toUpperCase() + x.slice(1); };
   const noEmoji = (s) => String(s == null ? '' : s).replace(/[\u{1F1E6}-\u{1F1FF}\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, '').replace(/ {2,}/g, ' ').trim();
-  const plainTitle = (s) => noEmoji(s).replace(/[0-9A-Z][0-9A-Z'’-]*(?: [0-9A-Z][0-9A-Z'’-]*)*/g, (m) => /[A-Z]{4,}/.test(m) ? soft(m) : m);
+  /* "last 14–16 @ MP" is kilometres, and a range without its unit reads as
+     kilometres 14 to 16; the time a title repeats stands beside it already */
+  const plainTitle = (s) => noEmoji(s).replace(/(\d)(?= @ MP)/g, '$1 km').replace(/^(Lights out) \d\d:\d\d$/, '$1').replace(/[0-9A-Z][0-9A-Z'’-]*(?: [0-9A-Z][0-9A-Z'’-]*)*/g, (m) => /[A-Z]{4,}/.test(m) ? soft(m) : m);
   /* a separator stays with the word before it, so a wrapped title never
      opens its second line on a bare "·" or "—" (v4.96) */
   function glue(html) {
@@ -505,14 +525,24 @@
         const nextDay = DB.buildDay(DB.addDays(iso, offset));
         if (nextDay.run) nextRun = nextDay;
       }
+      const hung = day.blockId === 'recovery' ? DB.buildDay(PLAN.race.date).run : null, ran = hung && bankedLog(PLAN.race.date);
       const rest = el('<section class="resthero" aria-label="No run scheduled">' +
+        (isMarathon(hung) && (ran || bankedDone(PLAN.race.date)[hung.id]) ? '<button class="rest-window" data-race="top" aria-label="The marathon">' + marathonGlassHTML(hung, { iso: PLAN.race.date, kmSec: raceSplits(PLAN.race.date), tall: true }) +
+          '<span class="rw-line">' + (ran && ran.sec > 0 ? '<b>' + esc(recordTime(ran.sec)) + '</b> ' : '') + '<small>Marathon · ' + esc(fmtShort(PLAN.race.date)) + '</small>' + '</span></button>' : '') +
         '<div class="rest-kicker"><h2>' + (gym ? 'No run ' + (isToday ? 'today' : 'this day') : 'Rest day') + '</h2>' + restMoonHTML(iso) + '</div>' +
-        (restBlock ? detailHTML(plainTitle(restBlock.title) + (restBlock.detail ? ' · ' + restBlock.detail : ''), iso + '|rest', false) : '') +
-        (nextRun ? '<button class="rest-next"><span><small>Next planned run · ' + esc(fmtShort(nextRun.iso)) + '</small>' +
+        (restBlock ? detailHTML(plainTitle(restBlock.title).replace(/ · /g, ', ') + (restBlock.detail ? ' · ' + restBlock.detail : ''), iso + '|rest', false) : '') +
+        (nextRun && isToday && nowMin() >= 21 * 60 && nextRun.iso === DB.addDays(iso, 1) ? '' : nextRun ? '<button class="rest-next"><span><small>Next planned run · ' + esc(fmtShort(nextRun.iso)) + '</small>' +
           '<strong>' + tt(plainTitle(nextRun.run.title)) + '</strong></span><span class="rest-distance">' +
           nextRun.run.run.km + '<small>km ↗</small></span></button>' :
           '<p class="rest-note">Your other activities are below.</p>') + '</section>');
-      if (nextRun) rest.querySelector('.rest-next').addEventListener('click', () => {
+      const rw = rest.querySelector('.rest-window');
+      if (rw) {
+        rw.addEventListener('click', () => openRace('top', rw));
+        rest.classList.add('hung');                          // the week's note follows the window, not the other way round
+        const wn = view.querySelector(':scope > .day-label'); if (wn) rw.after(wn);
+      }
+      const rn = rest.querySelector('.rest-next');
+      if (rn) rn.addEventListener('click', () => {
         state.dateISO = nextRun.iso; state.expanded = null; render();
       });
       const recap = window.RunProgress.debrief(runLogHistory(), iso, todayISO());
@@ -907,12 +937,20 @@
      moved away, and next is never one already done. One answer for the card
      and for the minute tick, which redraws the day when the key changes. A
      session moved in sits over the quiet hours it was given. */
+  /* the marathon's finish is its pace's, not the end of the hours kept for it */
+  const blockEnd = (b) => (isMarathon(b) ? Math.min(b.endMin, b.startMin + Math.round(DB.parsePace(raceNow().pace) * 42.195 / 60)) : b.endMin);
+  const GEL_HOLD = 5;                                       // a gel due is still the one to take for five minutes
+  const gelWhen = (at, nMin) => (at <= nMin ? 'now' : fmtIn(at - nMin));
+  function nextGel(b, nMin) {
+    const g = b && b.run && b.run.gelsAt, k = g ? g.findIndex((m) => b.startMin + m + GEL_HOLD > nMin) : -1;
+    return k < 0 ? null : { k, n: g.length, at: b.startMin + g[k], t: DB.fmtHM((b.startMin + g[k]) % 1440) };
+  }
   function nowAndNext(day, nMin) {
     const done = getDone(day.iso), list = standingBlocks(day);
     const on = list.filter((b) => nMin >= b.startMin && nMin < b.endMin);
     const cur = on.find((b) => b.doable) || on[0], next = list.filter((b) => b.startMin > nMin && !done[b.id]).slice(0, 2);
     return { cur, next, key: day.iso + '|' + (cur ? cur.id : '-') + '|' + (next[0] ? next[0].id : '-') +
-      (day.run && nMin > day.run.endMin + MISSED_GRACE_MIN ? '|late' : '') + (nMin >= EAT_ASK_MIN ? '|eat' : '') + skyKey(day.iso, nMin) };
+      (nextGel(cur, nMin) ? '|gel' + nextGel(cur, nMin).k : '') + (day.run && nMin > day.run.endMin + MISSED_GRACE_MIN ? '|late' : '') + (nMin >= EAT_ASK_MIN ? '|eat' : '') + skyKey(day.iso, nMin) };
   }
   function buildNowNext(day) {
     const nMin = nowMin();
@@ -922,10 +960,10 @@
     let html = '<section class="nownext sky-' + sky + '" aria-label="Now and next">' + '<div class="nn-current">' +
       '<div class="nn-clock"><span>NOW</span><time class="live-clock">' + DB.fmtHM(nMin) + '</time></div><div class="nn-main">';
     if (cur) {
-      const pct = Math.round(((nMin - cur.startMin) / (cur.endMin - cur.startMin)) * 100);
+      const end = blockEnd(cur), pct = Math.min(100, Math.round(((nMin - cur.startMin) / (end - cur.startMin)) * 100));
       html += '<div class="nn-title"><span class="nn-emb" style="color:' + emblemTone(cur) + '">' + emblemSVG(emblemKind(cur)) + '</span>' + tt(plainTitle(cur.title)) + '</div>' +
-        '<div class="nn-time">' + cur.start + '–' + cur.end + (cur.run && !namesKm(cur) ? ' · ' + nnKm(cur.run.km) + '\u00a0km' : '') +
-        ' · <span class="nn-left">' + fmtLeft(cur.endMin - nMin) + '</span>' +
+        '<div class="nn-time">' + cur.start + '–' + DB.fmtHM(end % 1440) + (cur.run && !namesKm(cur) ? ' · ' + nnKm(cur.run.km) + '\u00a0km' : '') +
+        ' · <span class="nn-left">' + (end > nMin ? fmtLeft(end - nMin) : 'about now') + '</span>' +
         '</div></div><button class="nn-jump" aria-label="Go to current activity">↓</button></div>' +
         '<div class="nn-bar" aria-hidden="true"><i style="width:' + pct + '%"></i></div>';
     } else {
@@ -939,18 +977,29 @@
           '<div class="nn-time">' + (wake ? 'Sleep · up at ' + wake.start : 'Sleep') + '</div></div>' +
           '<button class="nn-jump" aria-label="Go to current time">↓</button></div>';
       } else {
-        html += '<div class="nn-title">Off the clock</div><div class="nn-time">Space between activities</div></div>' +
+        html += '<div class="nn-title">Free</div><div class="nn-time">' + (next[0] ? 'Until ' + next[0].start : 'Nothing else today') + '</div></div>' +
           '<button class="nn-jump" aria-label="Go to current time">↓</button></div>' +
           '<div class="nn-bar" aria-hidden="true"><i style="width:0%"></i></div>';
       }
     }
-    if (next.length) {
+    /* under way on a run that carries gels, next is the next gel: the finish
+       is three hours off, and the block after it can wait (v6.2) */
+    const gel = nextGel(cur, nMin);
+    if (gel) {
+      html += '<div class="nn-next nn-gel"><span class="nn-label">NEXT</span><span class="t">' + gel.t + '</span><span>Gel ' + roman(gel.k + 1) + ' of ' + gel.n +
+        ' <span class="nn-in">' + gelWhen(gel.at, nMin) + '</span></span></div>';
+    } else if (next.length) {
       html += '<div class="nn-next"><span class="nn-label">NEXT</span><span class="t">' + next[0].start + '</span><span>' +
         '<span class="nn-nemb" style="color:' + emblemTone(next[0]) + '">' + emblemSVG(emblemKind(next[0])) + '</span>' + tt(plainTitle(next[0].title)) +
         (next[0].run && !namesKm(next[0]) ? ' <span class="nn-km">· ' + nnKm(next[0].run.km) + '\u00a0km</span>' : '') +
         ' <span class="nn-in">' + fmtIn(next[0].startMin - nMin) + '</span></span></div>';
     } else if (!(day.blocks.length && nMin >= day.blocks[day.blocks.length - 1].endMin)) {
       html += '<div class="nn-next"><span class="nn-label">NEXT</span><span>Nothing else scheduled today.</span></div>';
+    }
+    /* what the day still has unticked, asked once it is nearly over (v6.2) */
+    if (nMin >= 21 * 60) {
+      const got = getDone(day.iso), left = standingBlocks(day).filter((b) => b.doable && b.cat !== 'run' && b.endMin <= nMin && !got[b.id]);
+      if (left.length) html += '<button class="nn-undone" data-bid="' + esc(left[0].id) + '"><span>Not ticked</span><b>' + left.map((b) => esc(plainTitle(b.title).split(/ +[—·(]/)[0])).join(', ') + '</b><i aria-hidden="true">↓</i></button>';
     }
     /* evening onwards, look ahead — lay the kit out tonight */
     if (!next.length || nMin >= 21 * 60) {
@@ -959,10 +1008,12 @@
         ? tmr.run.start + ' · ' + plainTitle(tmr.run.title) + (namesKm(tmr.run) ? '' : ' — ' +
           (tmr.run.run.km === Math.round(tmr.run.run.km) ? tmr.run.run.km : tmr.run.run.km.toFixed(1)) + '\u00a0km') +
           ' · ' + tmr.run.run.shoe
-        : 'No run — recovery day';
-      html += '<div class="nn-tmrw"><span class="t">TMRW</span><span>' + esc(line) + '</span></div>';
+        : (() => { const g = standingBlocks(DB.buildDay(DB.addDays(day.iso, 1))).find((b) => b.cat === 'gym' || b.cat === 'xt'); return g ? g.start + ' · ' + plainTitle(g.title).replace(/^Gym — /, '') + ', no run' : 'No run, nothing to train'; })();
+      html += '<div class="nn-tmrw"><span class="t">TOMORROW</span><span>' + esc(line) + '</span></div>';
     }
     const rail = el(html + '</section>');
+    const un = rail.querySelector('.nn-undone');
+    if (un) un.addEventListener('click', () => { const c = document.querySelector('.tl [data-bid="' + CSS.escape(un.dataset.bid) + '"]'); if (c) scrollUnderBar(c, 16); });
     rail.querySelector('.nn-jump').addEventListener('click', () => {
       /* the block you are in, whole; NOW stands after it (v6.0) */
       const target = document.querySelector('.tl > .current') || document.querySelector('.tl-now');
@@ -985,6 +1036,14 @@
   }
 
   /* ---- run log: time + HR in two taps; the app does the maths ---- */
+  const draftKey = (iso) => 'draft-' + iso;
+  function readDraft(iso) {
+    const d = readJSON(draftKey(iso), null);
+    if (!d || typeof d !== 'object' || !(d.km > 0 || d.sec > 0)) return null;
+    return Object.assign(d, { preview: null, stravaRuns: null, stravaBusy: false, error: '', kept: true, note: 'Picked up where you left it. Not saved yet.' });
+  }
+  function writeDraft(iso, d) { try { localStorage.setItem(draftKey(iso), JSON.stringify(Object.assign({}, d, { preview: null, stravaRuns: null, stravaBusy: false }))); } catch (e) { /* the form still holds it */ } }
+  function dropDraft(iso) { try { localStorage.removeItem(draftKey(iso)); } catch (e) { /* nothing kept */ } }
   const logKey = (iso) => 'runlog-' + iso;
   const getRunLogEntry = (iso) => readJSON(logKey(iso), null);
   function saveRunLogEntry(iso, entry) { writeJSON(logKey(iso), entry); }
@@ -1385,13 +1444,12 @@
         (r.estimatedKm || prev.estimatedKm ? ' At least one distance comes from the plan.' : '') + '</p></details>';
     }
     const wrap = el('<section class="run-recap" aria-label="Saved run recap"><div class="recap-intro"><h2 tabindex="-1">' +
-      (report.runCount === 1 ? 'The first one, saved.' : 'That’s in the bank.') + '</h2><span>RUN ' + String(report.runCount).padStart(2, '0') + '</span></div>' +
+      (day.run ? tt(/marathon/i.test(day.run.title) && DB.runClass(day.run) === 'race' ? 'Marathon' : plainTitle(day.run.title)) : 'Unplanned run') + '</h2><span>RUN ' + String(report.runCount).padStart(2, '0') + '</span></div>' +
       '<div class="recap-distance"><strong>' + fmt(r.km) + '</strong><span>km</span></div>' +
-      '<p class="recap-subtitle">' + tt(day.run ? plainTitle(day.run.title) : 'Unplanned run') +
-      (r.estimatedKm ? ' · distance from plan' : '') + '</p>' +
-      '<div class="recap-metrics"><div><span>TIME</span><b>' + recordTime(r.sec) + '</b></div><div><span>PACE / KM</span><b>' + pace + '</b></div><div><span>AVG HR</span><b>' + hrLabel(r.hr) + '</b></div></div>' +
+      (r.estimatedKm ? '<p class="recap-subtitle">Distance from the plan</p>' : '') +
+      '<div class="recap-metrics"><div><span>TIME</span><b>' + recordTime(r.sec) + '</b></div><div><span>PACE / KM</span><b>' + pace + '</b></div><div><span>AVG HR</span><b>' + hrLabel(r.hr) + '</b></div></div>' + zoneGapHTML(day.run, r.hr) +
       /* the session's window, lit now that it is done — flooding in on the save itself (v5.1) */
-      (day.run ? sessionShapeHTML(day.run, day.run.run.km, true, { lit: true, lighting: lit, iso: day.iso }) : '') +
+      (isMarathon(day.run) ? '<figure class="sess-shape mw-fig"><div class="sg">' + bandGlassHTML(day.run, 42.2, { iso, lighting: lit }) + '</div></figure>' : day.run ? sessionShapeHTML(day.run, day.run.run.km, true, { lit: true, lighting: lit, iso: day.iso }) : '') +
       longRunOverHTML(day, iso, r) +
       awards.map(a => '<article class="recap-award"><span class="recap-seal" aria-hidden="true">✦</span><div><h3>' + esc(a.label) + '</h3><strong>' + esc(a.value) + '</strong><p>' + esc(a.detail) + '</p></div></article>').join('') +
       (report.runCount === 1 ? '<p class="recap-baseline">Your history starts here. Future runs build the comparison.</p>' : '') +
@@ -1420,7 +1478,7 @@
     const editing = state.runLogEdit === iso && state.runLogDraft;
     const wrap = el('<section class="runlogger" aria-label="Run log"></section>');
     if (!editing) {
-      if (iso > todayISO()) return wrap;
+      if (iso > todayISO() || (isMarathon(day.run) && iso === todayISO() && nowMin() < day.run.startMin && !saved)) return wrap;   // nothing to log before the gun
       wrap.innerHTML = '<button class="h-log' + (saved ? ' logged' : '') + '">' +
         (saved ? (hasRecap ? 'Edit run <span aria-hidden="true">↗</span>' : loggedLineHTML(iso, plannedKm)) : day.run
           ? 'Log this run <span aria-hidden="true">↗</span><small>' + (window.Strava && window.Strava.connected() ? 'Import from Strava or enter the numbers' : 'Paste your run or enter the numbers') + '</small>'
@@ -1467,7 +1525,7 @@
           const bp = DB.bandPlace(DB.adjustPace(raw, e.temp) || raw, day.week);
           if (bp) line += ' · ' + bp.text;
         }
-        logHTML += hasRecap ? '<details class="recap-method recap-readback"><summary>Training readback</summary><p>' + esc(line) + '</p></details>' : '<div class="h-verdict' + (v.best ? ' best' : '') + '">' +
+        logHTML += hasRecap ? '<details class="recap-method recap-readback" data-more="' + esc(line.split(' · ').filter((x) => !/quicker|slower|^[+-]?\d+ bpm vs/.test(x) || /band/.test(x)).join(' · ')) + '"><summary>Against the plan</summary><p>' + esc(line) + '</p></details>' : '<div class="h-verdict' + (v.best ? ' best' : '') + '">' +
           '<span>' + esc(line) + '</span>' +
           '<button class="h-share" aria-label="Share run card">⤴</button></div>';
       }
@@ -1493,9 +1551,13 @@
       wrap.querySelector('button').addEventListener('click', () => {
         const e = saved || {}, estimate = DB.logEstimate(day, runLogHistory().filter(run => !run.x));
         const km = e.km || plannedKm || null;
-        const sec = e.sec || (km && estimate ? Math.round(km * estimate.paceSec) : null);
+        const sec = e.sec || null, guess = !sec && km && estimate ? Math.round(km * estimate.paceSec) : null;
+        const kept = readDraft(iso);
         state.runLogEdit = iso;
-        state.runLogDraft = {
+        state.runLogDraft = kept || {
+          /* the plan's guess is shown grey, as a hint: only a time that was
+             typed or imported can be saved (v6.2) */
+          hint: guess ? { sec: guess, paceSec: guess / km } : null,
           km, sec, paceSec: sec && km ? sec / km : null, hr: e.hr || null,
           temp: e.temp == null ? null : e.temp, gels: e.gels == null ? null : e.gels,
           halfPaceSec: e.halfPaceSec || null, hr2: e.hr2 || null,
@@ -1503,7 +1565,7 @@
           streamOf: e.stream ? (e.stream.of || { km, sec }) : null,
           mpKm: e.mpKm || (day.run ? DB.mpSegmentKm(day.run.title) : null), mpPaceSec: e.mpPaceSec || null, mpHr: e.mpHr || null,
           paste: '', preview: null, note: saved ? 'Saved values. Change only what needs correcting.' :
-            plannedKm ? 'Distance and time start from the plan. Replace them with your actual run.' : 'Enter actual distance and time. HR and conditions are optional.',
+            plannedKm ? 'The distance is the plan’s. Enter your time.' : 'Enter actual distance and time. HR and conditions are optional.',
         };
         render();
         const editor = view.querySelector('.runlogger .h-log.form');
@@ -1514,11 +1576,11 @@
     const d = state.runLogDraft;
     const field = (key, label, value, inputmode, unit, step) => '<label class="log-field"><span>' + label + '</span>' +
       '<span class="log-control">' + (step ? '<button type="button" data-log-step="' + key + '" data-dir="-1" aria-label="Decrease ' + label + '">−</button>' : '') +
-      '<input data-log-field="' + key + '"' + (/sec$/i.test(key) ? ' data-clock="' + (key === 'sec' ? 6 : 4) + '" autocomplete="off"' : '') + ' aria-label="' + label + '" inputmode="' + inputmode + '" value="' + esc(value == null ? '' : value) + '" placeholder="—">' +
+      '<input data-log-field="' + key + '"' + (/sec$/i.test(key) ? ' data-clock="' + (key === 'sec' ? 6 : 4) + '" autocomplete="off"' : '') + ' aria-label="' + label + '" inputmode="' + inputmode + '" value="' + esc(value == null ? '' : value) + '" placeholder="' + esc((d.hint && d.hint[key] && clock(d.hint[key])) || '—') + '">' +
       '<small>' + unit + '</small>' + (step ? '<button type="button" data-log-step="' + key + '" data-dir="1" aria-label="Increase ' + label + '">+</button>' : '') + '</span></label>';
     const clock = n => n ? recordTime(n) : '';
     const has = (v) => v != null && v !== '' && v !== 0;
-    const longish = (c) => c === 'long' || c === 'race';
+    const fuelled = !!(day.run && day.run.run.gelsAt && day.run.run.gelsAt.length), longish = (c) => fuelled || c === 'long' || c === 'race';
     const classes = ['unclassified', 'recovery', 'easy', 'long', 'quality', 'race'];
     const isMpDay = !!(day.run && DB.isMpSession(day.run.title));
     const p = d.preview;
@@ -1532,7 +1594,7 @@
           esc(loggedDistance(Math.round(r.km * 100) / 100) + ' km · ' + recordTime(r.sec) + (r.hr ? ' · ' + Math.round(r.hr) + ' bpm' : '')) + '</small></button>').join('')
       : '<button class="log-sv-go"' + (d.stravaBusy ? ' disabled aria-busy="true"' : '') + '>' + (d.stravaBusy ? 'Asking Strava…' : 'Import from Strava') + ' <span aria-hidden="true">↗</span></button>') + '</div>';
     wrap.innerHTML = '<div class="h-log form"><div class="log-heading"><h3>Log your run</h3><button class="rl-x" aria-label="Cancel run edit">✕</button></div>' +
-      '<p class="log-note" role="status">' + esc(d.note) + '</p>' + svHTML +
+      '<p class="log-note" role="status">' + esc(d.note) + '</p>' + (d.kept ? '<button type="button" class="log-fresh">Start again</button>' : '') + svHTML +
       '<details class="log-import"' + (d.paste || p ? ' open' : '') + '><summary>Paste or import a run</summary>' +
       '<label for="run-paste">Distance, moving time, average HR and conditions</label>' +
       '<textarea id="run-paste" rows="3" placeholder="distance=8km moving=48:00 HR_avg=140">' + esc(d.paste) + '</textarea>' +
@@ -1647,6 +1709,7 @@
       const goalPace = mpPaceFor(iso).sec;
       const estHr = () => d.hr || (DB.logEstimate(day, runLogHistory().filter(run => !run.x)) || {}).hr || 1;
       const current = d[key] != null ? d[key] : key === 'temp' ? PLAN.logModel.tempDefault
+        : key === 'paceSec' && d.hint ? Math.round(d.hint.paceSec)
         : key === 'hr' || key === 'hr2' || key === 'mpHr' ? estHr()
         : key === 'halfPaceSec' ? Math.round(d.paceSec || 0)
         : key === 'mpPaceSec' ? goalPace || Math.round(d.paceSec || 0)
@@ -1721,13 +1784,26 @@
     wrap.querySelectorAll('.log-sv-pick').forEach((b) => b.addEventListener('click', () => { remember(); svUse(d.stravaRuns[+b.dataset.i]); }));
     const svSetup = wrap.querySelector('.log-sv-setup');
     if (svSetup) svSetup.addEventListener('click', () => openStravaChapter());
+    /* what has been typed outlives the form: ✕, a trip to Reference or iOS
+       closing the app leaves it, and Log run picks it up (v6.2) */
+    const keep = () => { if (state.runLogDraft === d && d.touched) writeDraft(iso, d); };
+    wrap.addEventListener('change', () => { d.touched = true; keep(); });
+    wrap.addEventListener('click', (e) => { if (e.target.closest('[data-log-step], .log-use')) { d.touched = true; keep(); } });
+    if (d.touched) keep();
+    const fresh = wrap.querySelector('.log-fresh');
+    if (fresh) fresh.addEventListener('click', () => {
+      dropDraft(iso); state.runLogEdit = null; state.runLogDraft = null; render();
+      const again = document.querySelector('.runlogger button.h-log'); if (again) again.click();
+    });
     wrap.querySelector('.rl-x').addEventListener('click', () => { state.runLogEdit = null; state.runLogDraft = null; backToRun(); });
     wrap.querySelector('.rl-save').addEventListener('click', () => {
       if (wrap.querySelector('input:invalid') || d.error || !(d.km > 0 && d.km <= 1000 && d.sec > 0 && d.sec <= 604800) ||
           (d.hr != null && (d.hr < 1 || d.hr > 300)) || (d.temp != null && (d.temp < -60 || d.temp > 65)) ||
           (d.mpHr != null && (d.mpHr < 1 || d.mpHr > 300)) || (d.mpPaceSec != null && (d.mpPaceSec < 120 || d.mpPaceSec > 900)) ||
           (d.mpKm != null && d.mpPaceSec != null && !(d.mpKm > 0 && d.mpKm < d.km))) {
-        wrap.querySelector('.log-error').textContent = d.error || 'Enter a valid distance and moving time; check HR and temperature if supplied.'; return;
+        wrap.querySelector('.log-error').textContent = d.error || (d.km > 0 && !d.sec ? 'Enter the time you ran.' : 'Enter a valid distance and moving time; check HR and temperature if supplied.');
+        if (d.km > 0 && !d.sec && !d.error) wrap.querySelector('[data-log-field="sec"]').focus();
+        return;
       }
       /* a pace no run is run at is asked about once, in place: 54 seconds for
          9 km is a slip of the thumb far more often than a record (v6.0) */
@@ -1748,6 +1824,7 @@
       else { delete entry.mpKm; delete entry.mpPaceSec; delete entry.mpHr; }
       try { localStorage.setItem(logKey(iso), JSON.stringify(entry)); }
       catch (e) { wrap.querySelector('.log-error').textContent = 'Could not save on this device. Keep this form open and free some storage, then try again.'; return; }
+      dropDraft(iso);
       state.runLogEdit = null; state.runLogDraft = null;
       recapOpen.add(iso);                                    // the recap stays open for this sitting
       if (!saved || !(saved.sec > 0)) {
@@ -1768,6 +1845,7 @@
     if (del) del.addEventListener('click', () => {
       if (!window.confirm('Delete this run log? The planned session and completion tick stay unchanged.')) return;
       try { localStorage.removeItem(logKey(iso)); } catch (e) { return; }
+      dropDraft(iso);
       state.runLogEdit = null; state.runLogDraft = null; backToRun();
     });
     return wrap;
@@ -1778,9 +1856,9 @@
   let focusedSession = null;
   function focusWindow(b, iso, today, minute) {
     if (iso !== today) return iso < today ? 'Scheduled window ended' : 'Scheduled for ' + fmtShort(iso);
-    if (minute < b.startMin) return 'Starts in ' + (b.startMin - minute) + ' min';
+    if (minute < b.startMin) return 'Starts ' + fmtIn(b.startMin - minute);
     if (minute >= b.endMin) return 'Scheduled window ended';
-    return fmtLeft(b.endMin - minute) + ' in scheduled window';
+    return fmtLeft(b.endMin - minute);
   }
   function focusBrief(text) {
     const clauses = String(text || '').split(' · ');
@@ -1793,7 +1871,7 @@
     if (!focusedSession) return;
     const { dialog, block, iso } = focusedSession;
     dialog.querySelector('.focus-clock').textContent = block.run ? runClock(block, iso) : focusWindow(block, iso, todayISO(), nowMin());
-    if (block.run) refreshRunWindow(dialog, block, iso);
+    if (block.run) { refreshRunWindow(dialog, block, iso); focusedSession.repaint(); }          // the gun opens the button
   }
   /* ---- a run in Focus: the window ----
      Read in the minutes before the run and glanced at during it. The session
@@ -1814,7 +1892,8 @@
        the easy band as the plan has them, stretched to the run's own hours */
     const band = (String((DB.easyBand(DB.weekNumber(iso) || 1) || {}).band).match(/\d+:\d{2}/g) || ['6:20']).map(DB.parsePace);
     const easy = band.reduce((x, y) => x + y, 0) / band.length;
-    const U = sh.segs.reduce((n, g) => n + (g.u || 0), 0), dur = block.endMin - block.startMin;
+    /* the marathon is run to its pace, not to the hours kept clear for it */
+    const U = sh.segs.reduce((n, g) => n + (g.u || 0), 0), dur = isMarathon(block) ? DB.parsePace(raceNow().pace) * km / 60 : block.endMin - block.startMin;
     const raw = (g) => (/mp/.test(g.k) && step && step.sec ? step.sec : /race/.test(g.k) ? (dur * 60) / km : easy) / 60;
     const fit = dur / sh.segs.reduce((n, g) => n + (g.u || 0) * raw(g), 0), pace = (g) => raw(g) * fit;
     const at = (min) => {
@@ -1898,14 +1977,14 @@
       edge = i < 0 ? FW : box(panes[i]) - .8;
       now.setAttribute('transform', 'translate(' + edge.toFixed(2) + ' 0)');
     } else now.setAttribute('hidden', '');
-    const nx = live ? w.gels.findIndex((g) => g.m > into) : -1;
+    const nx = live ? w.gels.findIndex((g) => g.m + GEL_HOLD > into) : -1;
     fig.querySelectorAll('.fv, .fw-gels li').forEach((c) => {
       const k = Number(c.dataset.k);
       c.classList.toggle('on', banked || (live && w.gels[k].m <= into));
       c.classList.toggle('next', k === nx);
     });
     const line = fig.querySelector('.fw-next');
-    if (line) line.textContent = !live ? '' : nx >= 0 ? 'Gel ' + roman(nx + 1) + ' in ' + (w.gels[nx].m - into) + ' min' : 'Last gel taken';
+    if (line) line.textContent = !live ? '' : nx >= 0 ? 'Gel ' + roman(nx + 1) + (w.gels[nx].m > into ? ' in ' + (w.gels[nx].m - into) + ' min' : ' now') : 'No more gels';
   }
   /* the figures of the run, in one ruled row: the number it is run by first */
   function runFactsHTML(block, iso) {
@@ -1937,8 +2016,40 @@
      has nothing to enter, so it only says Next. */
   const liftDrafts = {};
   const bodyweightLift = (ex) => !!(PLAN.strength && PLAN.strength.bodyweight) && new RegExp(PLAN.strength.bodyweight, 'i').test(ex);
+  /* The oak from its edge (v6.2): the last weeks' rings as they were laid
+     down, and outside them today's, a segment for every set of the session,
+     each lit as its lift is done. */
+  function gymRingHTML(sj, sets) {
+    const f = (v) => v.toFixed(1), W = 360, H = 184, cx = 180, cy = 330, R = 292, band = 14, wob = (t) => 1.6 * Math.sin(t * 4.2 + .6) + .7 * Math.sin(t * 11 + 2);
+    const pt = (r, a) => { const rr = r + wob(a); return f(cx + rr * Math.sin(a)) + ' ' + f(cy - rr * Math.cos(a)); };
+    const arc = (r, a, b, back) => { let d = ''; const n = Math.max(2, Math.ceil(Math.abs(b - a) / .035)); for (let i = 0; i <= n; i++) { const t = back ? b + (a - b) * i / n : a + (b - a) * i / n; d += (i || back ? 'L' : 'M') + pt(r, t); } return d; };
+    const ring = (r1, r0, a, b) => arc(r1, a, b) + arc(r0, a, b, true) + 'Z', A = 1.05;
+    const rough = (r, a, b) => { let d = ''; const n = 260; for (let i = 0; i <= n; i++) { const t = a + (b - a) * i / n; d += (i ? 'L' : 'M') + pt(r + 1.5 * artSeed('bk' + i) + 1.3 * Math.sin(t * 31) + .8 * Math.sin(t * 57 + 1), t); } return d; };
+    let wood = '', r = R - band - 2.4;
+    (sj ? sj.weeks.slice().reverse() : []).forEach((w, i) => {
+      if (r < cy - H - 14) return;
+      const t = i ? 3 + 5.2 * w.set : 0;                       // this week's own wood is the ring being laid
+      if (!t) return;
+      wood += '<path class="gr-w s' + Math.min(3, w.set) + '" d="' + ring(r, r - t + .8, -A, A) + '"/>'; r -= t;
+    });
+    const total = sets.reduce((n, s) => n + s, 0), gap = .006, big = .017, span = 2 * .615, u = (span - (total - sets.length) * gap - (sets.length - 1) * big) / total;
+    let a = -.615, seg = '';
+    sets.forEach((n, k) => { for (let j = 0; j < n; j++) { seg += '<path class="gr-s" data-lift="' + k + '" style="--j:' + j + '" d="' + ring(R, R - band, a, a + u) + '"/>'; a += u + (j < n - 1 ? gap : big); } });
+    return '<svg class="gym-ring" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="xMidYMin slice" aria-hidden="true"><path class="gr-bark" d="' + rough(R + 7.5, -A, A) + arc(R + 2.4, -A, A, true) + 'Z"/>' + wood + seg + '</svg>';
+  }
   function gymFocus(dialog, block, iso, liftDay, exercises, canComplete) {
     const $ = (q) => dialog.querySelector(q);
+    const since = (PLAN.strength || {}).since, oak = since && todayISO() >= since ? DB.strengthJourney({ done: bankedDone, ovr: getOvr, moveIn: getMoveIn, lifts: () => [] }, todayISO()) : null;
+    const passed = new Set();
+    const drawRing = () => {
+      const old = $('.gym-ring'), fresh = el(gymRingHTML(oak, exercises.map((p) => Math.max(1, Math.min(6, parseInt(p.sets, 10) || 1)))));
+      if (old) old.replaceWith(fresh); else $('.focus-scroll').prepend(fresh);
+    };
+    const paintRing = () => {
+      const all = !!getDone(iso)[block.id];
+      $('.gym-ring').querySelectorAll('.gr-s').forEach((n) => { const k = Number(n.dataset.lift);
+        n.classList.toggle('on', all || passed.has(k) || liftOf(exercises[k]).saved != null); n.classList.toggle('at', working() && k === focusedSession.index); });
+    };
     const go = $('.focus-go'), nav = $('.focus-ex-nav'), prev = nav.querySelector('[data-step="-1"]'), skip = nav.querySelector('[data-step="1"]');
     const content = $('.focus-content'), notes = $('.focus-notes'), status = $('.focus-status');
     const future = iso > todayISO(), brief = focusBrief(block.detail);
@@ -1957,6 +2068,8 @@
     let kgNow = null, L = null;
     const working = () => dialog.classList.contains('focus-working');
     const paintGo = () => {
+      if (!$('.gym-ring')) drawRing();
+      paintRing();
       const i = focusedSession.index, end = i === exercises.length - 1, wasDone = !!getDone(iso)[block.id];
       if (!working()) {
         const at = exercises.findIndex((p) => liftOf(p).saved != null), n = exercises.findIndex((p) => { const l = liftOf(p); return l.saved == null && !bodyweightLift(p.ex); });
@@ -1971,6 +2084,7 @@
       go.classList.toggle('saves', toSave);
       prev.disabled = i === 0;
       skip.classList.toggle('gone', !toSave);
+      skip.textContent = end ? (then === 'finish' ? 'Finish without saving' : 'Close without saving') : 'Skip';
     };
     /* the figure and the lines under it, without rebuilding the screen */
     const paintKg = () => {
@@ -2000,7 +2114,7 @@
       const i = focusedSession.index, p = exercises[i];
       L = liftOf(p);
       const past = L.past.slice(-4);
-      content.innerHTML = '<div class="focus-ex-progress" aria-hidden="true">' + exercises.map((x, n) => '<i class="' + (n === i ? 'selected' : n < i ? 'past' : '') + (liftOf(x).saved != null ? ' kept' : '') + '"></i>').join('') + '</div>' +
+      content.innerHTML =
         /* the exercise's number, huge and outlined behind its name (v4.79.1) */
         '<span class="focus-ex-num" aria-hidden="true">' + roman(i + 1) + '</span>' +
         '<p class="focus-eyebrow">EXERCISE ' + (i + 1) + ' / ' + exercises.length + '</p>' +
@@ -2035,7 +2149,8 @@
       $('#focus-lift').addEventListener('submit', (e) => { e.preventDefault(); commit(); });
       if (moveFocus) { $('.focus-scroll').scrollTop = 0; $('.focus-ex-name').focus({ preventScroll: true }); }
     };
-    const leaveLift = () => {
+    const leaveLift = (without) => {
+      if (!without) passed.add(focusedSession.index);
       if (focusedSession.index < exercises.length - 1) { focusedSession.index++; paint(true); return; }
       if (canComplete() && !getDone(iso)[block.id]) {
         toggleDone(iso, block.id);
@@ -2071,7 +2186,7 @@
     dialog.gymBrief = () => { status.textContent = ''; go.classList.add('focus-jump'); paintGo(); go.focus({ preventScroll: true }); };
     go.addEventListener('click', (e) => { if (!working()) { e.preventDefault(); enter(); } });
     prev.addEventListener('click', () => { status.textContent = ''; focusedSession.index--; paint(true); });
-    skip.addEventListener('click', () => { status.textContent = ''; leaveLift(); });
+    skip.addEventListener('click', () => { status.textContent = ''; leaveLift(true); });
     /* the phone's keyboard covers the foot of a dialog: keep the one button above it */
     const vv = window.visualViewport;
     const fit = () => {
@@ -2088,17 +2203,20 @@
       (tiers.length
         ? '<fieldset class="dose"><legend>Leg dose today</legend>' + tiers.map((t) =>
             '<label class="dose-opt d-' + t.id + '"><input type="radio" name="dose" value="' + t.id + '"' + (t.id === cur ? ' checked' : '') + '>' +
-            '<span><b>' + esc(t.label) + '</b><small>' + esc(t.rule) + '</small></span></label>').join('') + '</fieldset>'
+            '<span><b>' + esc(t.label) + '</b><small>' + tt(t.rule.split(': ')[0]) + '</small><small class="dose-why">' + esc((t.rule.split(': ')[1] || '').replace(/^./, (c) => c.toUpperCase())) + '</small></span></label>').join('') + '</fieldset>'
         : brief.rules.map((t) => '<p class="focus-rule">' + esc(withZones(t)) + '</p>').join('')) + '</div>');
     intro.querySelectorAll('input[name="dose"]').forEach((x) => x.addEventListener('change', () => {
       setLegDose(iso, block.id, x.value);
       exercises = dosedPlan(iso, block).filter((p) => !p.off);
+      passed.clear(); drawRing();
       paintGo(); paint(false);
     }));
     content.before(intro, notes);
     notes.querySelector('summary').textContent = 'Full session instructions';
     go.classList.add('focus-jump');
     paintGo(); paint(false);
+    /* nothing to choose first: today's session opens on its first lift */
+    if (!tiers.length && iso === todayISO() && canComplete() && !getDone(iso)[block.id]) enter();
   }
 
   function openSessionFocus(block, iso, trigger, liftDay) {
@@ -2126,13 +2244,14 @@
       (block.run ? '<div class="focus-acts"><button class="focus-done"></button><button class="focus-log">' + ((getRunLogEntry(iso) || {}).sec > 0 ? 'Edit log' : 'Log run') + ' <span aria-hidden="true">↗</span></button></div>' : '<button class="focus-done"></button>') + '</footer></div></dialog>');
     const scrollY = window.scrollY;
     const oldStyle = document.body.getAttribute('style');
-    focusedSession = { dialog, block, iso, index: 0 };
+    focusedSession = { dialog, block, iso, index: 0, repaint: () => { if (doneBtn.disabled === canComplete()) paintDone(); } };
     document.body.appendChild(dialog);
     // Fixed-body locking also covers standalone Safari; restore the exact scroll.
     Object.assign(document.body.style, { position: 'fixed', top: -scrollY + 'px', width: '100%' });
     const status = dialog.querySelector('.focus-status');
     const doneBtn = dialog.querySelector('.focus-done');
-    const canComplete = () => iso <= todayISO() && !getOvr(iso).skip[block.id] && !getOvr(iso).moved[block.id];
+    const beforeGun = () => emblemKind(block) === 'laurel' && iso === PLAN.race.date && iso === todayISO() && nowMin() < block.startMin;
+    const canComplete = () => iso <= todayISO() && !beforeGun() && !getOvr(iso).skip[block.id] && !getOvr(iso).moved[block.id];
     const paintDone = () => {
       const done = !!getDone(iso)[block.id];
       dialog.classList.toggle('is-banked', done);
@@ -2141,7 +2260,7 @@
       doneBtn.setAttribute('aria-pressed', String(done));
       doneBtn.disabled = !canComplete();
       if (exercises.length) status.textContent = '';
-      else status.textContent = block.run ? (canComplete() || iso > todayISO() ? '' : 'This session is skipped or moved.') : done ? 'Saved to your day.' : iso > todayISO() ? 'Preview your upcoming session.' : !canComplete() ? 'This session is skipped or moved.' : 'Mark done when you have finished.';
+      else status.textContent = block.run ? (canComplete() || iso > todayISO() ? '' : beforeGun() ? 'The gun is at ' + block.start + '.' : 'This session is skipped or moved.') : done ? 'Saved to your day.' : iso > todayISO() ? 'Preview your upcoming session.' : !canComplete() ? 'This session is skipped or moved.' : 'Mark done when you have finished.';
     };
     if (exercises.length) gymFocus(dialog, block, iso, liftDay, exercises, canComplete);
     else if (block.run) {
@@ -2325,8 +2444,19 @@
      so does a card with something still to say: a long run past its plan, or
      a tune-up half whose time is waiting to be set. */
   const recapOpen = new Set(), recapShut = new Set();
+  /* A run set by heart rate is read against it: easy, recovery and long runs
+     without marathon pace, whole-run average against their zone (v6.2). */
+  function zoneGapHTML(r, hr) {
+    if (!r || !(hr > 0) || !/^(easy|recovery|long)$/.test(DB.runClass(r)) || DB.isMpSession(r.title)) return '';
+    const z = runZone(r), b = zoneBpm(z).split('–').map(Number);
+    if (!(b[1] > 0)) return '';
+    const over = Math.round(hr) - b[1];
+    return '<p class="zone-gap' + (over > 0 ? ' over' : '') + '">' + (over > 0
+      ? '<b>' + over + ' bpm over Z' + z + '</b> · set at ' + b.join('–')
+      : '<b>Held in Z' + z + '</b> · ' + (over === 0 ? 'right at its top, ' + b[1] : -over + ' bpm under its top of ' + b[1])) + '</p>';
+  }
   function bandRecap(hero, day, iso, e) {
-    const r = day.run, pace = DB.paceOf(e.km, e.sec), title = r ? r.title : 'Unplanned run';
+    const r = day.run, pace = DB.paceOf(e.km, e.sec), title = r ? plainTitle(r.title) : 'Unplanned run';
     const says = !!hero.querySelector('.h-tuneup, .recap-flag'), lit = !!hero.querySelector('.sg.lighting');
     const open = recapOpen.has(iso) || (says && !recapShut.has(iso));
     const band = el('<button class="rb" aria-expanded="' + open + '" aria-label="' + esc(title + ', logged: ' + loggedDistance(e.km) + ' km, ' + pace + ' per km' + (e.hr ? ', ' + e.hr + ' beats a minute' : '') + '. Full recap') + '">' +
@@ -2398,34 +2528,35 @@
     const paceTxt = (rDetail.match(/\d{1,2}:\d{2}\s*–\s*\d{1,2}:\d{2}\s*\/\s*km/) ||
                      rDetail.match(/\d{1,2}:\d{2}\s*\/\s*km/) || [])[0];
     const mp = DB.mpShape(r.title, km), mpStepNow = mp ? mpPaceFor(iso) : null;
-    const paceCell = !paceTxt ? '' : (mp ? '<span><b>EASY PACE</b>' : '<span><b>PACE</b>') + esc(paceTxt.replace(/\s*\/\s*km/, '')) + '</span>';
+    const paceCell = !paceTxt ? '' : (mp ? '<span><b>EASY PACE</b>' : '<span><b>PACE</b>') + esc(paceTxt.replace(/\s*\/\s*km/, '')) + '<small>/km</small></span>';
     /* A long run with marathon-pace work has two paces, and the second one
        comes with a place: "last 6" of 22 is km 17 onward. Worked out from
        the title so the switch point is on the card, not arithmetic at km 15. */
     if (mp) mp.pace = mpStepNow.pace;
     const mpWhere = !mp ? ''
       : mp.kind === 'reps' ? mp.reps + ' × ' + mp.repKm + ' km'
-      : mp.kind === 'tail' ? (mp.from === mp.fromLate ? 'km ' + mp.from + '–' + kmTxt : 'from km ' + mp.from + '–' + mp.fromLate)
+      : mp.kind === 'tail' ? (mp.from === mp.fromLate ? 'km ' + mp.from + '–' + kmTxt : 'the last ' + mp.lo + '–' + mp.hi + ' km')
       : (mp.lo === mp.hi ? mp.lo : mp.lo + '–' + mp.hi) + ' km';
     /* when the log, not the ladder, set that pace, the card says which run (v5.20) */
     const mpWhyTxt = mp ? mpWhy(mpStepNow) : '';
-    const mpCell = mp ? '<span class="h-mp"><b>MARATHON PACE</b>' + esc(mp.pace + ' · ' + mpWhere) + (zoneBpm(3) ? '<small class="h-mp-hr">Z3 · ' + zoneBpm(3) + ' bpm</small>' : '') +
+    const mpCell = mp ? '<span class="h-mp"><b>MARATHON PACE</b>' + esc(mp.pace + '/km · ' + mpWhere) + (zoneBpm(3) ? '<small class="h-mp-hr">Z3 · ' + zoneBpm(3) + ' bpm</small>' : '') +
       (mpWhyTxt ? '<small class="h-mp-why">' + esc(mpWhyTxt.charAt(0).toUpperCase() + mpWhyTxt.slice(1)) + '</small>' : '') + '</span>' : '';
     /* a session by reps carries the last one of its kind until it is run (v5.22) */
     const lastCell = !(e.sec > 0) && iso >= todayISO() ? lastRepsCellHTML(iso, repSpecFor(day)) : '';
     /* rule 4: the rate as today's schedule, in clock times (v5.0.6) */
     const gAt = r.run.gelsAt;
     const gelCell = gAt && gAt.length ? '<span class="h-mp h-gels"><b>GELS · ' + gAt.length + '</b><span class="g-times">' +
-      gAt.map((m, k) => '<i><small>' + roman(k + 1) + '</small>' + DB.fmtHM((r.startMin + m) % 1440) + '</i>').join('') + '</span></span>' : '';
+      gAt.map((m, k) => '<i data-at="' + (r.startMin + m) + '"><small>' + roman(k + 1) + '</small>' + DB.fmtHM((r.startMin + m) % 1440) + '</i>').join('') + '</span></span>' : '';
 
     /* The ruled line leads with the number the run is held to (v6.0): the
        heart rate for easy, long and threshold running, the pace for marathon
        pace and races. The start and end stand in the state line above; with
        no zones on this phone, or no zone to hold, WINDOW keeps its cell. */
+    const raceBy = isRace ? DB.parsePace(raceNow().pace) : 0, raceSec = raceBy ? Math.round(raceBy * 42.195) : 0;
     const zone = runZone(r), bpm = zoneBpm(zone), byPace = zone === 3;
-    const hrCell = bpm ? '<span class="h-hr"><b>' + (mp ? 'EASY HR' : 'HEART RATE') + '</b>' + bpm + '<small>Z' + zone + '</small></span>' : '';
+    const hrCell = bpm ? '<span class="h-hr"><b>' + (mp ? 'EASY HR' : 'HEART RATE') + ' · Z' + zone + '</b>' + bpm + '<small>bpm</small></span>' : '';
     const shoeCell = '<span class="h-shoe t-' + shoeTier(r.run.shoe) + '"><b>SHOE</b><i class="h-shoe-e">' + emblemSVG(shoeTier(r.run.shoe) === 'race' ? 'laurel' : 'foot') + '</i>' + esc(r.run.shoe) + '</span>';
-    const factCells = mpCell + (byPace ? paceCell + hrCell : hrCell + paceCell) + shoeCell + (hrCell ? '' : '<span><b>WINDOW</b>' + r.start + '–' + r.end + '</span>');
+    const factCells = mpCell + (byPace ? paceCell + hrCell : hrCell + paceCell) + shoeCell + (raceSec ? '<span><b>FINISH</b>' + DB.fmtHM(Math.round(r.startMin + raceSec / 60)) + '</span>' : hrCell ? '' : '<span><b>WINDOW</b>' + r.start + '–' + r.end + '</span>');
     const when = hrCell ? r.start + '–' + r.end : r.start;
 
     /* Zones are the plan's whole prescription mechanism, and on a fresh
@@ -2442,7 +2573,7 @@
     const unresolved = !isDone && !(e.sec > 0) && windowPassed;
     /* during its own window the run is not "Scheduled" any more (v5.9.3) */
     const nm = nowMin(), live = iso === today && !isDone && !(e.sec > 0) && !unresolved && nm >= r.startMin;
-    const liveLabel = live ? (nm < r.endMin ? 'Under way · until ' + r.end : 'Window ended ' + r.end) : '';
+    const liveLabel = live ? (nm < r.endMin ? (raceSec ? 'Under way · finish about ' + DB.fmtHM(Math.round(r.startMin + raceSec / 60)) : 'Under way · until ' + r.end) : 'Window ended ' + r.end) : '';
     /* the card's state line already says "Window passed · not recorded", so
        the question is only the question — the sentence after it said the
        same thing twice and pushed the distance under the fold (v5.11.3) */
@@ -2473,14 +2604,16 @@
       (e.sec > 0 && !isDone ? '<span class="h-tick on is-logged" role="status"><span aria-hidden="true">✓</span> Logged</span>'
         /* an unresolved run asks "did it happen?" with its own "ran as
            planned" — a second Mark done in the corner said the same (v4.95) */
-        : (iso > today || unresolved) && !isDone ? ''
+        /* and the marathon cannot be done before its gun (v6.2) */
+        : (iso > today || unresolved || (isRace && iso === today && nm < r.startMin)) && !isDone ? ''
         : '<button class="h-tick' + (isDone ? ' on' : '') + '" aria-pressed="' + isDone + '" aria-label="' +
       (isDone ? 'Mark run not done' : 'Mark run done') + '"><span aria-hidden="true">✓</span> ' + (isDone ? 'Done' : 'Mark done') + '</button>') + '</div>' +
       (just === r.id && isDone ? '<i class="h-sweep" aria-hidden="true"></i><div class="completion-note" role="status">✓ Run banked</div>' : '') +
       missedHTML +
       '<div class="h-row' + (isRace ? '' : ' glazed') + '"><div class="h-km">' + kmTxt + '<small>km</small></div>' +
       (isRace ? '' : bandGlassHTML(r, km, { iso, card: km < 9.95 ? 226 : 176, lit: isDone || e.sec > 0, lighting: just === r.id && isDone })) +
-      '<div class="h-session">' + tt(plainTitle(r.title)) + '</div></div>' +
+      '<div class="h-session">' + tt(isRace ? 'Marathon' : plainTitle(r.title)) + '</div></div>' +
+      (isRace && isMarathon(r) ? marathonGlassHTML(r, { iso, card: true, lit: isDone || e.sec > 0, lighting: just === r.id && isDone, kmSec: raceSplits(iso) }) : '') +
       '<div class="h-meta">' + factCells + lastCell + gelCell + '</div>' +
       /* the run first, then the morning's question: under the ruled line, not
          between the card's state and its distance (v5.13). Not on race
@@ -2489,7 +2622,7 @@
       sessionShapeHTML(r, km, true, { words: !isRace, lit: isDone || e.sec > 0, iso }) +
       runSkyLineHTML(iso, r) +
       (isRaceRoad(r, iso) ? raceRoadButton(r) : '') +
-      '<div class="h-detail">' + detailHTML(detail, iso + '|hero', false) + '</div>' +
+      '<div class="h-detail">' + detailHTML(hrCell ? detail.replace(/^Z[1-5] · /, '') : detail, iso + '|hero', false) + '</div>' +
       zonePrompt +
       (longRunGuard(iso, day) || '') +
       '<button class="session-focus-open" data-focus-id="' + esc(r.id) + '">Focus session <span aria-hidden="true">↗</span></button>' +
@@ -2556,6 +2689,9 @@
       const edit = rl.querySelector(':scope > .h-log.logged'), share = rl.querySelector('.recap-share');
       const row = el('<div class="h-acts"></div>');
       [edit, share].forEach((n) => { if (n) row.appendChild(n); });
+      /* one comparison, not two: the readback's own words join it (v6.2) */
+      const cmp = list.querySelector('.recap-compare'), rb = list.querySelector('.recap-readback');
+      if (cmp && rb) { if (rb.dataset.more) cmp.appendChild(el('<p>' + esc(rb.dataset.more) + '</p>')); rb.remove(); }
       rl.append(list, row);
       if (iso === today) bandRecap(hero, day, iso, recap.current);
     }
@@ -2873,7 +3009,7 @@
       bezel += '<path class="vg-rule" d="M' + f(ax) + ' ' + f(ay) + ' A136 136 0 0 1 ' + f(bx) + ' ' + f(by) + '"/>';
       if (!sunday) bezel += '<path class="vg-tick" d="M' + f(x1) + ' ' + f(y1) + ' L' + f(x2) + ' ' + f(y2) + '"/>';
       /* the Sundays carry their date: one candle of the wreath each */
-      if (sunday && i !== tonight) { const [tx, ty] = pos(i, 136); bezel += '<text class="vg-num' + (race ? ' race' : '') + '" x="' + f(tx) + '" y="' + f(ty + 4.4) + '">' + Number(iso.slice(8)) + '</text>'; }
+      if (sunday && i !== tonight) { const [tx, ty] = pos(i, 132); bezel += '<text class="vg-num' + (race ? ' race' : '') + '" x="' + f(tx) + '" y="' + f(ty + 4.4) + '">' + Number(iso.slice(8)) + '</text>'; }
       const now = i === tonight, spent = s.mode === 'after' ? !race : i < tonight, wait = s.mode === 'wait';
       const [x, y] = pos(i, R), r = now ? 14.5 : 10.4;
       const cls = 'vg-moon' + (now ? ' tonight' : spent ? ' spent' : wait ? ' wait' : ' to-come') + (race ? ' race' : '');
@@ -2892,7 +3028,7 @@
     else if (s.mode === 'day') { big = hm(Math.abs(gun - n)); cap = n < gun ? 'to the gun' : 'since the gun'; }
     else { big = String(s.cd.days); cap = s.cd.days === 1 ? 'day to the gun' : 'days to the gun'; }
     const size = big.length <= 2 ? 112 : big.length === 3 ? 88 : big.length <= 5 ? 74 : 56;
-    const w = vigilWreathSVG(s), at = '<g transform="translate(' + f(C - 110 * 0.96) + ' 172) scale(.96)">', layer = (cls, g) => '<svg class="' + cls + '" viewBox="0 0 360 360">' + g + '</svg>';
+    const w = vigilWreathSVG(s), at = '<g transform="translate(' + f(C - 110 * 0.76) + ' 190) scale(.76)">', layer = (cls, g) => '<svg class="' + cls + '" viewBox="0 0 360 360">' + g + '</svg>';
     return { big, cap, svg: '<div class="vg-dial" aria-hidden="true">' + layer('vg-ring',
       '<circle class="vg-pool" cx="' + C + '" cy="' + C + '" r="150" fill="url(#vg-glow)"/>' + bezel + glows + moons + marks +
       '<text class="vg-big" x="' + C + '" y="' + f(115 + size * 0.35) + '" font-size="' + size + '">' + esc(big) + '</text>' +
@@ -2909,11 +3045,11 @@
     let line, figs;
     if (s.mode === 'after') {
       const j = DB.trainingJourney(getDone, getRunLogEntry, s.today, runMoves);
-      line = s.run ? 'Run on ' + date + '.' : s.skipped ? 'The race was on ' + date + '.' : 'The race was on ' + date + '. Nothing is recorded for it yet.';
-      figs = fig(String(Math.round(j.recorded)), 'km in the block') + fig(String(j.runs), 'runs in the block') +
+      line = s.run ? 'Run on ' + date + '.' : s.skipped ? 'The race was on ' + date + '.' : 'The race was on ' + date + '.';
+      figs = fig(Math.round(j.recorded).toLocaleString('en-GB'), 'km in the block') + fig(String(j.runs), 'runs in the block') +
         (s.sec ? fig(DB.paceOf(s.km, s.sec), 'per km, the race', 'gun') : fig(PLAN.race.gun, 'the gun', 'gun'));
     } else {
-      line = s.mode === 'wait' ? 'The ring lights on ' + long(s.first) + '.'
+      line = s.mode === 'wait' ? 'The first of the last ' + VIGIL_NIGHTS + ' moons lights on ' + long(s.first) + '.'
         : s.mode === 'day' ? 'Tonight’s moon was the last of ' + VIGIL_NIGHTS + '.'
         : 'Tonight: ' + moonName(DB.moonPhase(s.today)).toLowerCase() + '.' + (full ? ' Full ' + (moonName(DB.moonPhase(s.today)) === 'Full moon' ? 'again ' : '') + 'on ' + long(full) + '.' : '');
       const rr = DB.buildDay(s.race).run;
@@ -3036,12 +3172,13 @@
     bar.hidden = !live; you.innerHTML = here.innerHTML = '';
     if (!live) return null;
     const km = rd.kmAt(sec), y = roadY(km), x = roadX(y);
-    const next = (l) => l.find((q) => q.sec > sec), sp = next(rd.splits), g = next(rd.gels);
+    const sp = rd.splits.find((q) => q.sec > sec), g = rd.gels.find((q) => q.sec + GEL_HOLD * 60 > sec);
     [['.vr-splits', sp], ['.vr-gels', g]].forEach(([q, it]) => { const li = it && dlg.querySelector(q + ' li[data-sec="' + it.sec + '"]'); if (li) li.classList.add('next'); });
     you.innerHTML = '<path class="run" d="M' + roadX(roadY(0)).toFixed(1) + ' ' + roadY(0) + (() => { let d = ''; for (let t = roadY(0); t < y; t += 6) d += ' L' + roadX(t).toFixed(1) + ' ' + t.toFixed(1); return d; })() + ' L' + x.toFixed(1) + ' ' + y.toFixed(1) + '"/>';
     here.innerHTML = '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="40" fill="url(#vg-red)"/><circle class="dot" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="7"/>';
-    bar.innerHTML = '<b>Now ' + DB.fmtHM(n) + '</b><span>By the plan, km ' + km.toFixed(1) + '</span><small>' +
-      (sp ? 'Next: ' + (sp.km >= rd.LEN ? 'the finish' : /half/i.test(sp.label) ? 'halfway' : esc(sp.label)) + ' at ' + sp.at : '') + (g ? ' · gel ' + roman(g.k + 1) + ' at ' + g.at : '') + '</small>';
+    bar.innerHTML = '<b>km ' + km.toFixed(1) + '</b><span>by the plan at ' + DB.fmtHM(n) + '</span><small>' +
+      [g ? { s: g.sec, h: '<span class="nb">Gel ' + roman(g.k + 1) + ' <b>' + g.at + '</b></span>' } : 0, sp ? { s: sp.sec, h: '<span class="nb">' + (sp.km >= rd.LEN ? 'Finish' : /half/i.test(sp.label) ? 'Half' : esc(sp.label)) + ' <b>' + sp.at + '</b></span>' } : 0]
+        .filter(Boolean).sort((a, b) => a.s - b.s).map((q) => q.h).join(' ') + '</small>';
     return y;
   }
   /* The countdown screen. `section` 'road' opens it at the road. In race
@@ -3405,7 +3542,54 @@
      two lancets under an oculus, as real tracery does, the heads step up to
      the middle, and what comes through falls on the ruled line beneath.
      Gradients only: nothing here is blurred. */
+  /* The marathon's own window (v6.2): forty-two lights and a sliver, a light
+     a kilometre, in five-kilometre bays under one arch, with a small round
+     light over each kilometre a gel is taken at. Dark until the gun; lit by
+     the plan's pace through the morning; once it is run, each light is as
+     bright as its kilometre was quick, where the watch's splits are kept. */
+  function marathonGlassHTML(r, o) {
+    /* the wide window of a Perpendicular church: a four-centred arch, its
+       shoulder and its crown struck from two centres on one line, so there
+       is no kink where they meet; moulded jambs down to the sill */
+    const id = 'mw' + (++glassSeq), f = (v) => v.toFixed(1), W = 360, B = o.tall ? 238 : 196, N = 42.195, PIER = 3.6, GAP = 0.9, L = 13, R0 = 347;
+    const spring = B - (o.tall ? 94 : 52), r1 = 80, r2 = 520, th = 55 * Math.PI / 180, kx = r1 * (1 - Math.cos(th)), c2x = r1 + (r2 - r1) * Math.cos(th), c2y = (r2 - r1) * Math.sin(th);
+    const rise = (v) => (v <= 0 ? 0 : v < kx ? Math.sqrt(r1 * r1 - (r1 - v) * (r1 - v)) : Math.sqrt(r2 * r2 - (v - c2x) * (v - c2x)) - c2y);
+    const arch = (x) => spring - rise(x < W / 2 ? x - L : R0 - x);
+    const u = (R0 - L - 6 - 8 * PIER - 34 * GAP) / N, at = [];
+    let x = L + 3, glass = '', floor = '', rosettes = '', piers = '', nums = '';
+    const secs = (o.kmSec || []).filter((v) => v > 0), lo = Math.min(...secs), hi = Math.max(...secs);
+    for (let k = 0; k < 43; k++) {
+      const part = Math.min(1, N - k), w = part * u;
+      if (k && k % 5 === 0) { piers += 'M' + f(x + PIER / 2) + ' ' + B + 'V' + f(arch(x + PIER / 2) + 3); x += PIER; } else if (k) x += GAP;
+      at[k] = x;
+      const top = arch(x + w / 2) + 24, h = Math.min(w * 1.1, 8), c = x + w / 2;
+      const d = 'M' + f(x) + ' ' + B + 'V' + f(top + h) + 'Q' + f(x) + ' ' + f(top + h * .35) + ' ' + f(c) + ' ' + f(top) + 'Q' + f(x + w) + ' ' + f(top + h * .35) + ' ' + f(x + w) + ' ' + f(top + h) + 'V' + B + 'Z';
+      const q = secs.length > 20 && o.kmSec[k] > 0 ? 1 - 0.6 * Math.min(1, (o.kmSec[k] - lo) / Math.max(20, hi - lo)) : 1;
+      glass += '<g class="bg-l race" data-f="' + ((k + part / 2) / N).toFixed(4) + '" style="--k:' + k + ';--o:' + q.toFixed(2) + '"><path class="bg-pane" d="' + d + '"/><path d="' + d + '" fill="url(#' + id + 'q)"/><path d="' + d + '" fill="url(#' + id + 's)"/><path class="bg-lead" d="' + d + '"/></g>';
+      floor += '<path class="bg-ray race" style="--k:' + k + '" d="M' + f(x) + ' 0H' + f(x + w) + 'L' + f(x + w - 26) + ' 60H' + f(x - 26 - w * .12) + 'Z" fill="url(#' + id + 'h)"/>';
+      if ((k + 1) % 10 === 0) nums += '<text x="' + f(x + w / 2) + '" y="' + (B + 20) + '">' + (k + 1) + '</text>';
+      x += w;
+    }
+    const win = runWindow(r, o.iso);
+    win.gels.forEach((g) => { const km = g.f * N, k = Math.min(42, Math.floor(km)), near = Math.round(km / 5) * 5, gx = Math.abs(km - near) < .2 ? at[near] - PIER / 2 : at[k] + (km - k) * u, y = arch(gx) + 13;
+      rosettes += '<g class="bg-l gel" data-f="' + g.f.toFixed(4) + '" style="--k:' + k + '"><circle class="bg-pane" cx="' + f(gx) + '" cy="' + f(y) + '" r="5"/><circle class="bg-lead" cx="' + f(gx) + '" cy="' + f(y) + '" r="5"/></g>'; });
+    let head = '';
+    const frame = (g) => { let d = 'M' + f(L - g) + ' ' + B + 'V' + f(spring); for (let k = 1; k < 96; k++) { const x = L + (R0 - L) * k / 96; d += 'L' + f(x + (x - W / 2) / (R0 - W / 2) * g) + ' ' + f(arch(x) - g); } return d + 'L' + f(R0 + g) + ' ' + f(spring) + 'V' + B; };
+    head = frame(0);
+    const body = head + 'Z', big = Math.round(r.run.km * 10) / 10;
+    return '<span class="rb-glass mw t-hard' + (o.card ? ' hg' + (o.lit ? ' lit' : '') : '') + (o.lighting ? ' lighting' : '') + '"' +
+      (o.card ? ' role="img" aria-label="' + big + ' km, a light a kilometre, and a small round light where each of the ' + win.gels.length + ' gels is taken"' : ' aria-hidden="true"') + '><svg viewBox="0 0 ' + W + ' ' + (B + (o.card ? 24 : 8)) + '" focusable="false"><defs>' +
+      '<pattern id="' + id + 'q" width="6.4" height="9.6" patternUnits="userSpaceOnUse"><path class="bg-q" d="M0 0L6.4 9.6M6.4 0L0 9.6"/></pattern>' +
+      '<linearGradient id="' + id + 's" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="bg-s0"/><stop offset=".45" class="bg-s1"/><stop offset="1" class="bg-s2"/></linearGradient>' +
+      '<linearGradient id="' + id + 't" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="ws-mid"/><stop offset="1" class="ws-black"/></linearGradient></defs>' +
+      '<path class="mw-stone" d="' + body + '" fill="url(#' + id + 't)"/><path class="mw-jamb" d="' + frame(3.5) + '"/><path class="mw-rim" d="' + frame(7) + '"/><path class="mw-rim in" d="' + frame(1.6) + '"/><path class="mw-pier" d="' + piers + '"/>' + glass + rosettes +
+      '<path class="mw-sill" d="M2 ' + B + 'H358L360 ' + (B + 4) + 'H0Z"/><path class="mw-sillf" d="M0 ' + (B + 4) + 'H360V' + (B + 8) + 'H0Z"/>' + (o.card ? '<g class="mw-num">' + nums + '</g>' : '') + '</svg>' +
+      (o.card ? '</span>' : '<svg class="rb-floor" viewBox="0 0 ' + W + ' 60" preserveAspectRatio="none" focusable="false"><defs><linearGradient id="' + id + 'h" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="bg-ch" stop-opacity=".42"/><stop offset="1" class="bg-ch" stop-opacity="0"/></linearGradient></defs>' + floor + '</svg></span>');
+  }
+  const isMarathon = (r) => !!(r && r.run && DB.runClass(r) === 'race' && r.run.km > 40);
+  const raceSplits = (iso) => { const e = getRunLogEntry(iso); return e && e.stream && Array.isArray(e.stream.kmSec) ? e.stream.kmSec : []; };
   function bandGlassHTML(r, km, o) {
+    if (isMarathon(r) && km > 40) return marathonGlassHTML(r, Object.assign({ kmSec: raceSplits(o.iso) }, o));
     const cls = r ? DB.runClass(r) : 'easy', id = 'bg' + (++glassSeq);
     const shape = r ? sessionShapeHTML(r, r.run.km, true, { segs: true, iso: o.iso }) : '';
     const tone = cls === 'race' || cls === 'quality' ? 'hard' : cls === 'long' ? 'long' : 'easy';
@@ -3455,7 +3639,9 @@
   }
   /* the card's window by the scheduled clock, as Focus keeps it */
   function refreshCardGlass(root, r, iso) {
-    const g = root.querySelector('.hg');
+    const g = root.querySelector('.hg'), run = r && r.run && iso === todayISO() && nowMin() >= r.startMin && nowMin() < r.endMin;
+    let due = null;
+    root.querySelectorAll('.g-times i').forEach((x) => { const past = run && Number(x.dataset.at) + GEL_HOLD <= nowMin(); x.classList.toggle('past', !!past); x.classList.toggle('next', !!run && !past && !due); if (run && !past && !due) due = x; });
     if (!g || !r || !r.run) return;
     const n = nowMin(), live = iso === todayISO() && !g.classList.contains('lit') && n >= r.startMin && n < r.endMin;
     const fr = live ? runWindow(r, iso).at(n - r.startMin) : 0;
@@ -3706,6 +3892,7 @@
     }
     for (let i = 0; i < Math.round(g.W / 4.2); i++) {
       const y = artSeed(g.iso + 'sy' + i), big = artSeed(g.iso + 'sb' + i);
+      if (4 + y * (g.HZ - 14) < 52) continue;                 // the top bar's words keep their own punctuation
       stars += '<circle cx="' + f(artSeed(g.iso + 'sx' + i) * g.W) + '" cy="' + f(4 + y * (g.HZ - 14)) + '" r="' + (big > .93 ? 1.15 : big > .7 ? .8 : .5) + '" opacity="' + (.35 + .6 * artSeed(g.iso + 'so' + i)).toFixed(2) + '"' +
         (big > .86 ? ' class="tw" style="--d:' + (y * 5).toFixed(1) + 's"' : '') + '/>';
     }
@@ -3738,8 +3925,8 @@
     const g = card && skyModel(state.dateISO);
     if (!g) return;
     const L = DB.lightLevel(g.st, g.isToday ? nowMin() : g.st.rise);
-    card.style.setProperty('--dawn-top', Math.round(6 + 94 * Math.max(0, L * 1.6 - .6)) + '%');
-    card.style.setProperty('--dawn-foot', Math.round(34 + 66 * Math.min(1, L * 1.5)) + '%');
+    card.style.setProperty('--dawn-top', Math.round(6 + 36 * Math.max(0, L * 1.6 - .6)) + '%');
+    card.style.setProperty('--dawn-foot', Math.round(34 + 28 * Math.min(1, L * 1.5)) + '%');
   }
   function skyApply(root, g, n) {
     const live = skyLive(g, n), q = (c) => root.querySelector(c);
@@ -3765,7 +3952,7 @@
     const was = root.dataset.iso, n = skyMinute(g);
     if (arrive && was && was !== g.iso && motionOK() && root.firstChild) {
       const from = skyAt || { iso: was, n: skyMinute(skyModel(was)) };
-      if (Math.abs(DB.daysBetween(from.iso, g.iso)) <= 1) { skyTravel(root, from, { iso: g.iso, n }, 780); raceDawn(); return; }
+      if (Math.abs(DB.daysBetween(from.iso, g.iso)) <= 1) { skyTravel(root, from, { iso: g.iso, n }, skyAt ? 520 : 780, null, !!skyAt); raceDawn(); return; }
     }
     skyAt = null;
     root.innerHTML = skySVG(g, n);
@@ -3806,11 +3993,13 @@
     skyApply(root, g, n);
     return { iso, n };
   }
-  function skyTravel(root, from, to, dur, done) {
+  /* `on`: the sky is already moving under a finger, so it goes on from there
+     and slows, rather than starting again from rest */
+  function skyTravel(root, from, to, dur, done, on) {
     skyModels.clear();
     const t0 = performance.now();
     const step = (t) => {
-      const x = Math.max(0, Math.min(1, (t - t0) / dur)), p = x < .5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2;
+      const x = Math.max(0, Math.min(1, (t - t0) / dur)), p = on ? 1 - Math.pow(1 - x, 3) : x < .5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2;
       if (!root.isConnected) return;
       if (x < 1) { skyFrame(root, from, to, p); dsMotion = requestAnimationFrame(step); return; }
       const g = skyModel(to.iso);
@@ -4190,16 +4379,14 @@
           '<span class="xs">' + esc(p.sets) + '</span>' + w + '</div>';
       }).join('') + '</div></details>' +
       /* one way in: the list for a glance, Focus for the session (v4.88) */
-      (b.cat === 'gym' && !opts.moved && !opts.skipped && leadGym(iso, DB.buildDay(iso)) !== b ? '<button class="session-focus-open compact" data-focus-id="' + esc(b.id) + '">Focus <span aria-hidden="true">↗</span></button>' : '') + '</div>' : '') +
+      (b.cat === 'gym' && !opts.skipped && (opts.moved || leadGym(iso, DB.buildDay(iso)) !== b) ? '<button class="session-focus-open compact" data-focus-id="' + esc(b.id) + '">Focus <span aria-hidden="true">↗</span></button>' : '') + '</div>' : '') +
       (opts.just && isDone && (b.cat !== 'run' || opts.moved) ? '<span class="sr" role="status">Session banked</span>' : '') +
       (expanded ? '<div class="c-actions">' +
         (opts.skipped ? '<button data-act="unskip">Unskip</button>' : '<button data-act="skip">Skip</button>') +
         (opts.moved ? '<button data-act="return">Return to ' + esc(fmtShort(opts.moved.fromIso)) + '</button>'
                     : '<button data-act="movepick" aria-expanded="' + (state.movePick === b.id) + '">Move to…</button>') +
-        (b.cat === 'run' && !opts.moved
-          ? '<button data-act="niggle">Niggle — rest 2 days</button>' +
-            '<button data-act="illweek">Ill — rest to Sunday</button>'
-          : '') +
+        (b.cat === 'run' && !opts.moved ? '<button data-act="niggle">Niggle — rest 2 days</button>' : '') +
+        (/^(run|gym|xt)$/.test(b.cat) && !opts.moved && !opts.skipped ? '<button data-act="illweek">Ill — rest to Sunday</button>' : '') +
         '</div>' +
         (state.movePick === b.id && !opts.moved ? '<div class="c-move" role="group" aria-label="Move ' + esc(b.title) + ' to">' +
           moveTargets(iso, b).map((t) => '<button data-move-to="' + t.iso + '"><b>' + esc(t.label) + '</b>' +
@@ -4246,10 +4433,10 @@
       if (act === 'unskip') setSkip(iso, b.id, false);
       if (act === 'movepick') { state.movePick = state.movePick === b.id ? null : b.id; render(); return; }
       if (act === 'return') returnMoved(iso, b.id);
-      if (act === 'niggle') skipRunDays(iso, 2);
-      if (act === 'illweek') skipRunDays(iso, 7 - DB.dayIndex(iso));
+      const put = act === 'niggle' ? skipDays(iso, 2, ['run']) : act === 'illweek' ? skipDays(iso, 7 - DB.dayIndex(iso), ['run', 'gym', 'xt']) : [];
       state.expanded = null; state.movePick = null;
       renderHolding(b.id);
+      if (put.length) showUndoPill(put);
     }));
     card.querySelectorAll('.xw').forEach((btn) => btn.addEventListener('click', () => {
       state.wtEdit = { block: b.id, ex: btn.getAttribute('data-ex') };
@@ -4490,28 +4677,13 @@
     const current = weeks.find(w=>w.start<=today && today<=w.end);
     const initial = state.journeyWeek || (current ? current.wk : today<block.start ? 1 : weeks.length);
     const fmt = n => Number(n.toFixed(1));
-    const max = Math.ceil(Math.max(...weeks.map(w=>Math.max(w.planned,w.recorded)))/10)*10;
-    const W=360, left=28, right=352, base=160, top=24, slot=(right-left)/weeks.length;
-    const x = i => left+(i+.5)*slot, y = km => base-km/max*(base-top);
-    let chart='';
-    for(const n of [0,max/2,max]) chart+='<line x1="'+left+'" x2="'+right+'" y1="'+y(n)+'" y2="'+y(n)+'" class="journey-grid"/><text x="20" y="'+(y(n)+3)+'" text-anchor="end">'+n+'</text>';
-    weeks.forEach((w,i)=>{
-      chart+='<rect x="'+(x(i)-3.8)+'" y="'+y(w.planned)+'" width="7.6" height="'+(base-y(w.planned))+'" rx="2" class="journey-plan-bar"/>';
-      if(w.recorded>0) chart+='<rect x="'+(x(i)-2.1)+'" y="'+y(w.recorded)+'" width="4.2" height="'+(base-y(w.recorded))+'" rx="1.5" class="journey-record-bar"/>';
-      if((PLAN.keyEvents||[]).some(e=>e.wk===w.wk)) chart+='<circle cx="'+x(i)+'" cy="'+(y(Math.max(w.planned,w.recorded))-7)+'" r="2.5" class="journey-key-dot"/>';
-    });
-    chart+='<g class="journey-cursor"><line x1="0" x2="0" y1="12" y2="170"/><path d="M-4 7 L4 7 L0 12 Z"/></g>';
     const root=el('<section class="training-journey"><div class="journey-intro"><div class="journey-kicker">YOUR TRAINING JOURNEY</div>'+journeySwitchHTML()+
       '<h1>Built one run<br>at a time.</h1><div class="journey-totals"><div><b>'+fmt(journey.recorded).toLocaleString('en-GB')+'</b><span>km recorded</span></div><div><b>'+journey.runs+'</b><span>runs recorded</span></div></div>'+
       '<p class="journey-story">'+(journey.runs ? journeyStory(journey, today) : 'Your first recorded run starts the story. The road ahead is already here.')+'</p>'+
       skyHTML(journey)+
-      '<div class="journey-calendar"><span>'+journey.elapsedWeeks+' / '+weeks.length+' weeks elapsed</span><span>'+esc(fmtShort(PLAN.race.date))+' · '+esc(PLAN.race.city||'Race day')+'</span></div></div>'+
+      '<div class="journey-calendar"><span>'+journey.elapsedWeeks+' of '+weeks.length+' weeks done</span><span>'+esc(fmtShort(PLAN.race.date))+' · '+esc(PLAN.race.city||'Race day')+'</span></div></div>'+
       fitnessHTML()+
-      '<div class="journey-landscape"><div class="journey-chart-label"><b><span class="fig">Fig. II</span> The shape of the block</b><span>km / week</span></div>'+
-      '<svg viewBox="0 0 '+W+' 180" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Scheduled and recorded weekly kilometres on a shared scale">'+chart+'</svg>'+
-      '<div class="journey-legend"><span><i></i>Scheduled</span><span><i></i>Recorded</span><span><i></i>Key day</span></div>'+
-      '<div class="journey-phases">'+Object.entries(block.phases).map(([name,range])=>'<button data-journey-week="'+range[0]+'">'+esc(name)+'</button>').join('')+'</div>'+
-      '<div class="journey-scrub"><button data-journey-step="-1" aria-label="Previous journey week">‹</button><label><span class="journey-range-label">Explore the weeks</span><input type="range" min="1" max="'+weeks.length+'" step="1" value="'+initial+'" aria-label="Explore training week"></label><button data-journey-step="1" aria-label="Next journey week">›</button></div>'+
+      naveHTML(journey, initial, today) +
       '<div class="journey-selected"></div></div><details class="journey-method"><summary>Where these numbers come from</summary><p>Scheduled kilometres come from the resolved daily sessions, including race day. Recorded kilometres use saved run distance, or scheduled distance for a completion tick or older log without a distance. Future entries are excluded. Weeks elapsed measures calendar time, not completed training.</p></details></section>');
     /* the replay: restart the sky's arrival on its own slow clock, and count
        the block up beneath it — the date the sweep has reached, the km and
@@ -4540,32 +4712,20 @@
         raf = requestAnimationFrame(step);
       });
     }
-    const range=root.querySelector('input[type="range"]');
+    const range=root.querySelector('.nave input[type="range"]');
     function paint(value) {
       const week=weeks[Math.max(0,Math.min(weeks.length-1,Number(value)-1))]; state.journeyWeek=week.wk;
       range.value=week.wk; range.setAttribute('aria-valuetext','Week '+week.wk+', '+week.phase+', '+fmt(week.planned)+' km scheduled, '+fmt(week.recorded)+' km recorded');
-      root.querySelector('.journey-cursor').setAttribute('transform','translate('+x(week.wk-1)+' 0)');
-      root.querySelectorAll('[data-journey-step]').forEach(b=>b.disabled=Number(b.dataset.journeyStep)<0?week.wk===1:week.wk===weeks.length);
-      root.querySelectorAll('[data-journey-week]').forEach(b=>b.classList.toggle('active',block.weekTable[Number(b.dataset.journeyWeek)-1].phase===week.phase));
-      const dailyMax=Math.max(...week.days.map(d=>Math.max(d.planned,d.recorded)),1);
-      root.querySelector('.journey-selected').innerHTML='<div class="journey-week-head"><div><span>WEEK</span><h2>'+String(week.wk).padStart(2,'0')+'</h2></div><div><b>'+esc(week.phase)+(week.cutback?' · cutback':'')+'</b><span>'+esc(fmtShort(week.start))+' – '+esc(fmtShort(week.end))+'</span>'+(current&&current.wk===week.wk?'<strong>You are here</strong>':'')+'</div></div>'+
-        '<div class="journey-week-numbers"><div><b>'+fmt(week.planned)+'</b><span>km scheduled</span></div><div><b>'+fmt(week.recorded)+'</b><span>km recorded</span></div><div><b>'+fmt(week.longest)+'</b><span>longest run · km</span></div></div>'+
-        /* each day lit like its Week card (v4.86): the run's emblem and bar
-           in its class — red hard, white long, grey easy — glowing once
-           recorded; a day without a run shows that night's moon */
-        '<div class="journey-days" aria-label="Open a day">'+week.days.map((d,i)=>{
-          const kind=!d.planned?(d.recorded?'easy':'rest'):d.cls==='quality'||d.cls==='race'?'hard':d.cls==='long'?'long':'easy';
-          return '<button class="jd-'+kind+(d.recorded?' lit':'')+'" data-journey-day="'+d.iso+'" aria-label="'+DAY_NAMES[i]+', '+(d.title?esc(d.title)+', '+fmt(d.planned)+' km':'no run scheduled')+', '+fmt(d.recorded)+' km recorded"><span>'+DAY_SHORT[i].slice(0,1)+'</span>'+
-            (kind!=='rest'?'<span class="jd-emb">'+emblemSVG(d.cls==='race'?'laurel':'foot')+'</span>':'<svg class="jd-moon" viewBox="0 0 12 12" aria-hidden="true">'+moonSVG(6,6,4.4,DB.moonPhase(d.iso),'dm')+'</svg>')+
-            '<span class="journey-day-plot"><i style="height:'+d.planned/dailyMax*100+'%" class="'+(kind==='hard'||kind==='long'?kind:'')+'"></i>'+(d.recorded?'<em style="height:'+Math.min(100,d.recorded/dailyMax*100)+'%"></em>':'')+'</span><b>'+ (d.planned?fmt(d.planned):'–')+'</b></button>';
-        }).join('')+'</div>'+
+      root.querySelectorAll('.nv-l').forEach(g=>g.classList.toggle('sel',Number(g.dataset.wk)===week.wk));
+      root.querySelector('.nv-cast').innerHTML=naveCast(week);
+      const key=(PLAN.keyEvents||[]).filter(e=>e.wk===week.wk).map(e=>soft(plainTitle(e.label)))[0], ahead=week.start>today;
+      root.querySelector('.journey-selected').innerHTML='<div class="journey-week-head"><h2>Week '+week.wk+'</h2><p class="nv-km"><b>'+fmt(ahead?week.planned:week.recorded)+'</b>'+(ahead?' km planned':' of '+fmt(week.planned)+' km')+'</p></div>'+
+        '<p class="nv-sub">'+[current&&current.wk===week.wk?'This week':esc(fmtShort(week.start)+' – '+fmtShort(week.end)),esc(week.phase.charAt(0).toUpperCase()+week.phase.slice(1))+(week.cutback?', cutback':''),'longest run '+fmt(week.longest)+' km'].join(' · ')+(key?' · <b>'+esc(key)+'</b>':'')+'</p>'+
         '<button class="journey-open" data-journey-open="'+week.start+'">Open week '+week.wk+' <span aria-hidden="true">↗</span></button>';
     }
     range.addEventListener('input',()=>paint(range.value));
     root.addEventListener('click',event=>{
       const button=event.target.closest('button'); if(!button)return;
-      if(button.dataset.journeyStep) paint(state.journeyWeek+Number(button.dataset.journeyStep));
-      if(button.dataset.journeyWeek) paint(button.dataset.journeyWeek);
       if(button.dataset.journeyDay || button.dataset.journeyOpen) {
         if(button.dataset.journeyDay) {state.dateISO=button.dataset.journeyDay;state.view='today';}
         else {state.weekAnchor=button.dataset.journeyOpen;state.view='week';}
@@ -4706,17 +4866,20 @@
     return s + '<text class="rg-insc" x="' + cx + '" y="' + (H - 12) + '">ROBUR · OAK, AND STRENGTH</text></svg>';
   }
   /* a lift's line from the start to today: a step at every change, a dot
-     at the last weight; nothing drawn ahead */
+     at the last weight; nothing drawn ahead. Every lift is on ONE scale, its
+     change as a share of the weight it began at (the dotted line), so a line
+     twice as high has risen twice as much (v6.2). */
+  const liftSpan = (sj) => Math.max(0.1, ...sj.groups.flatMap((g) => g.rows).concat(sj.retired).flatMap((r) => r.entries.map((e) => Math.abs(e.kg / r.entries[0].kg - 1) || 0)).filter(isFinite));
   function liftSpark(r, sj, today) {
-    const W = 112, H = 28, A = DB.parseLocalDate(sj.since), Z = DB.parseLocalDate(today > DB.addDays(sj.since, 6) ? today : DB.addDays(sj.since, 6));
+    const W = 112, H = 42, A = DB.parseLocalDate(sj.since), Z = DB.parseLocalDate(today > DB.addDays(sj.since, 6) ? today : DB.addDays(sj.since, 6));
     const x = (iso) => 3 + (W - 6) * Math.min(1, Math.max(0, (DB.parseLocalDate(iso) - A) / (Z - A)));
     const f1 = (v) => (Math.round(v * 10) / 10).toString(), xn = x(today);
-    const v = r.entries.map((e) => e.kg), lo = Math.min(...v), hi = Math.max(...v, lo + 5), y = (kg) => H - 5 - (H - 11) * (kg - lo) / (hi - lo);
+    const k0 = r.entries[0].kg || 1, span = liftSpan(sj), y = (kg) => H / 2 - (H / 2 - 3.5) * (kg / k0 - 1) / span;
     let d = 'M' + f1(x(r.entries[0].d)) + ' ' + f1(y(r.entries[0].kg));
     r.entries.slice(1).forEach((e) => { d += 'H' + f1(x(e.d)) + 'V' + f1(y(e.kg)); });
     d += 'H' + f1(Math.max(xn, x(r.last.d)));
-    return '<svg viewBox="0 0 ' + W + ' ' + H + '" class="lf-sp" aria-hidden="true"><path class="lf-base" d="M3 ' + (H - 2) + 'H' + f1(xn) + '"/>' +
-      '<path class="lf-line" d="' + d + '"/><circle class="lf-end" cx="' + f1(Math.max(xn, x(r.last.d))) + '" cy="' + f1(y(r.last.kg)) + '" r="2.1"/></svg>';
+    return '<svg viewBox="0 0 ' + W + ' ' + H + '" class="lf-sp" aria-hidden="true"><path class="lf-base" d="M3 ' + (H / 2) + 'H' + (W - 3) + '"/>' +
+      '<path class="lf-fill" d="' + d + 'V' + (H / 2) + 'H' + f1(x(r.entries[0].d)) + 'Z"/><path class="lf-line" d="' + d + '"/><circle class="lf-end" cx="' + f1(Math.max(xn, x(r.last.d))) + '" cy="' + f1(y(r.last.kg)) + '" r="2.1"/></svg>';
   }
   function liftRowHTML(r, sj, today) {
     const ch = r.change, note = r.entries.length === 1 ? 'first' : ch > 0 ? '+' + kgNum(ch) + ' kg' : ch < 0 ? '−' + kgNum(-ch) + ' kg' : 'held';
@@ -4754,10 +4917,10 @@
       (sj.weeks.length ? '<figure class="rg-fig">' + ringsSVG(sj, today) + '<figcaption class="fig-cap"><span class="fig">Fig. I</span> <span class="rg-capt">The rings of the oak</span>' +
         (sj.banked ? '<button class="sk-play rg-play" aria-label="Replay the rings, week by week">Replay</button>' : '') + '</figcaption>' +
         '<p class="rg-key"><span><i class="k r3"></i>3 sessions</span><span><i class="k r1"></i>1</span><span><i class="k r0"></i>none</span></p>' +
-        '<p class="rg-note">A ring for every week since ' + esc(since) + ' — as wide as the sessions you did. The lean weeks stay in the wood; nothing is drawn ahead.</p></figure>'
+        '<p class="rg-note">One ring a week since ' + esc(since) + ', as wide as the sessions you did.</p></figure>'
         : '<p class="rg-note">The rings begin on ' + esc(since) + '.</p>') + '</div>' +
       '<section class="lf"><div class="journey-section-title"><h2><span class="fig">Fig. II</span> The weights you carry</h2></div>' +
-      (anyLift ? '<p class="lf-cap">Every lift you log, one line from ' + esc(since) + ' to today. On the right, the last weight lifted and its change since the first.</p>'
+      (anyLift ? '<p class="lf-cap">Every lift you log, one line from ' + esc(since) + ' to today. The dotted line is where each began, and all are on one scale.</p>'
         : '<p class="lf-cap">Log a weight on a session’s card or in Focus and its line starts here.</p>') +
       groups + retired + '</section>' + test + '</section>');
     wireJourneySwitch(root);
@@ -4784,42 +4947,70 @@
     return root;
   }
 
-  /* ---- the block wall (v4.71): all 210 days on one grid ----
-     Columns are weeks, rows run Monday to Sunday. A run that happened is
-     lit in the distance profile's colours (grey easy, white long, red hard,
-     §3); a planned run that did not is a dim outline, one still ahead a
-     faint one; rest days sit dark; today wears a ring. A dropped Saturday
-     buffer is rule 10 working and is not drawn as a miss. It is a picture
-     of the block, not a control: the explorer above opens weeks. */
-  function buildWall(journey) {
-    const today = todayISO();
-    const exempt = ((PLAN.shapeRule && PLAN.shapeRule.shortExempt) || []).includes('sat');
+  function planCount(journey, today) {
     let ran = 0, due = 0;
-    const cols = journey.weeks.map((w, c) => '<span class="wl-col' + (w.start <= today && today <= w.end ? ' now' : '') +
-      '" style="--c:' + c + '">' + w.days.map((d, i) => {
-        /* a run moved within its week is due, and lit, on the day it moved
-           to; the day it left reads as moved, never as missed (v5.10.2) */
-        const planned = d.movedOut ? 0 : d.planned || (d.movedIn ? d.movedIn.km : 0);
-        const dcls = d.movedOut || !d.planned ? (d.movedIn ? d.movedIn.cls : d.cls) : d.cls;
-        const kind = dcls === 'quality' || dcls === 'race' ? 'hard' : dcls === 'long' ? 'long' : 'easy';
-        const past = d.iso < today;
-        if (planned && past) { due++; if (d.recorded > 0) ran++; }
-        const st = d.recorded > 0 ? 'ran ' + (planned ? kind : 'extra')
-          : d.movedOut ? 'drop'
-          : !planned ? 'rest'
-          : past ? (exempt && i === 5 ? 'drop' : 'miss')
-          : 'ahead ' + kind;
-        return '<i class="wl ' + st + (d.iso === today ? ' today' : '') + '"></i>';
-      }).join('') + '</span>').join('');
-    const phases = journey.weeks.map((w) => '<i style="background:var(--phase-' + esc(w.phase) + ')"></i>').join('');
-    return el('<section class="wall"><div class="wall-head"><h2><span class="fig">Fig. III</span> Every day of the block</h2><span>' +
-      ran + ' OF ' + due + ' PLANNED RUNS SO FAR</span></div>' +
-      '<div class="wall-grid" role="img" aria-label="' + ran + ' of ' + due + ' planned runs so far recorded, across ' +
-      journey.weeks.length + ' weeks">' +
-      '<span class="wl-days" aria-hidden="true">' + DAY_SHORT.map((n) => '<b>' + n.slice(0, 1) + '</b>').join('') + '</span>' +
-      '<span class="wl-cols">' + cols + '</span><span></span><span class="wl-phases">' + phases + '</span></div>' +
-      '<div class="wall-key"><span><i class="wl ran easy"></i>Easy</span><span><i class="wl ran long"></i>Long</span>' +
-      '<span><i class="wl ran hard"></i>Hard</span><span><i class="wl miss"></i>Missed</span><span><i class="wl ahead easy"></i>Ahead</span></div></section>');
+    journey.weeks.forEach((w) => w.days.forEach((d) => {
+      /* a run moved within its week is due, and lit, on the day it moved to;
+         the day it left reads as moved, never as missed (v5.10.2) */
+      const planned = d.movedOut ? 0 : d.planned || (d.movedIn ? d.movedIn.km : 0);
+      if (planned && d.iso < today) { due++; if (d.recorded > 0) ran++; }
+    }));
+    return { ran, due };
+  }
+  /* The block as one wall of glass (v6.2): a lancet a week, as tall as the
+     kilometres it asks for, filled from the sill with the ones that were run,
+     day by day — grey easy, red hard and marathon pace, white long — and
+     bare lead where a run was missed. The stone rises with the training. */
+  const NV = { SLOT: 12, W: 360, SILL: 184, U: 2.45, G: 9.2 };
+  function naveHTML(journey, initial, today) {
+    const f = (v) => v.toFixed(1), { SLOT, SILL, U, G } = NV, weeks = journey.weeks, cnt = planCount(journey, today);
+    const keys = {};
+    (PLAN.keyEvents || []).forEach((e) => { keys[e.wk] = DB.addDays(PLAN.blocks[0].start, (e.wk - 1) * 7 + e.di); });
+    const hgt = weeks.map((w) => Math.max(w.planned, Math.min(w.recorded, w.planned + 6)));
+    const ridge = hgt.map((h, i) => SILL - Math.max(hgt[i - 1] || 0, h, hgt[i + 1] || 0) * U - 24);
+    const lancet = (x, top) => 'M' + f(x) + ' ' + SILL + 'V' + f(top + 7) + 'Q' + f(x) + ' ' + f(top + 2.4) + ' ' + f(x + G / 2) + ' ' + f(top) + 'Q' + f(x + G) + ' ' + f(top + 2.4) + ' ' + f(x + G) + ' ' + f(top + 7) + 'V' + SILL + 'Z';
+    let stone = 'M0 ' + SILL, cope = '', defs = '', body = '';
+    ridge.forEach((y, i) => { stone += 'V' + f(y) + 'H' + (i + 1) * SLOT; cope += (i ? 'V' : 'M0 ') + f(y) + 'H' + (i + 1) * SLOT; });
+    stone += 'V' + SILL + 'Z';
+    weeks.forEach((w, i) => {
+      const x = i * SLOT + (SLOT - G) / 2, top = SILL - hgt[i] * U - 6, d = lancet(x, top), now = w.start <= today && today <= w.end;
+      defs += '<clipPath id="nv' + i + '"><path d="' + d + '"/></clipPath>';
+      let y = SILL, panes = '', leads = '';
+      w.days.forEach((dd) => weekLight(DB.buildDay(dd.iso), today).runs.forEach((r) => {
+        /* a run's kilometres, one block of glass for each colour in it */
+        const cs = runCourses(r), blocks = [];
+        cs.forEach((c) => { const l = blocks[blocks.length - 1]; if (l && l.c === c.c && l.s === c.state) l.n++; else blocks.push({ c: c.c, s: c.state, n: 1 }); });
+        const px = (r.state === 'lit' ? Math.max(r.got, r.plan || 0) : r.plan) * U / Math.max(1, cs.length);
+        blocks.forEach((q) => { const h = q.n * px; y -= h; if (q.s !== 'off') panes += '<rect class="nv-p ' + q.c + ' ' + q.s + '" x="' + f(x) + '" y="' + f(y) + '" width="' + G + '" height="' + f(h) + '"/>'; });
+        leads += 'M' + f(x) + ' ' + f(y) + 'h' + G;
+      }));
+      const k = keys[w.wk], kd = k && w.days.find((q) => q.iso === k);
+      body += '<g class="nv-l' + (now ? ' now' : '') + (w.start > today ? ' ahead' : '') + '" data-wk="' + w.wk + '" style="--c:' + i + '"><path class="nv-hole" d="' + d + '"/><g class="nv-fill" clip-path="url(#nv' + i + ')">' + panes +
+        '<path class="nv-lead" d="' + leads + '"/><rect x="' + f(x) + '" y="' + f(top) + '" width="' + G + '" height="' + f(SILL - top) + '" fill="url(#nvq)"/><rect x="' + f(x) + '" y="' + f(top) + '" width="' + G + '" height="' + f(SILL - top) + '" fill="url(#nvs)"/></g><path class="nv-rim" d="' + d + '"/>' +
+        (k ? '<circle class="nv-key ' + (kd && (kd.recorded > 0 || (kd.movedOut)) ? 'lit' : k < today ? 'miss' : '') + '" cx="' + f(x + G / 2) + '" cy="' + f(top - 7.5) + '" r="3"/>' : '') + '</g>';
+    });
+    const phases = Object.entries(PLAN.blocks[0].phases).map(([name, rg]) => '<text x="' + ((rg[0] - 1) * SLOT + 1.4) + '" y="' + (SILL + 17) + '">' + esc(name.charAt(0).toUpperCase() + name.slice(1)) + '</text>' + (rg[0] > 1 ? '<path class="nv-ph" d="M' + ((rg[0] - 1) * SLOT) + ' ' + (SILL + 4) + 'v6"/>' : '')).join('');
+    const ni = weeks.findIndex((w) => w.start <= today && today <= w.end), nx = (ni + 0.5) * SLOT;
+    return '<div class="journey-landscape nave"><div class="journey-chart-label"><b><span class="fig">Fig. II</span> The block, week by week</b><span>' + cnt.ran + ' of ' + cnt.due + ' planned runs so far</span></div>' +
+      '<div class="nv-wall"><svg viewBox="0 0 ' + NV.W + ' ' + (SILL + 22) + '" role="img" aria-label="A window for each of the ' + weeks.length + ' weeks, as tall as its planned kilometres and filled with the ones run"><defs>' + defs +
+      '<linearGradient id="nvt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="ws-hi"/><stop offset=".5" class="ws-mid"/><stop offset="1" class="ws-lo"/></linearGradient>' +
+      '<linearGradient id="nvs" x1="0" y1="0" x2="1" y2="0"><stop offset="0" class="ws-black" stop-opacity=".5"/><stop offset=".3" class="ws-black" stop-opacity="0"/><stop offset="1" class="ws-black" stop-opacity=".22"/></linearGradient>' +
+      '<pattern id="nvq" width="4.6" height="6.4" patternUnits="userSpaceOnUse" x="1.4"><path class="nv-q" d="M0 0L4.6 6.4M4.6 0L0 6.4"/></pattern></defs>' +
+      '<path d="' + stone + '" fill="url(#nvt)"/><path class="nv-cope" d="' + cope + '"/>' + body +
+      '<path class="ww-silltop" d="M0 ' + SILL + 'H360V' + (SILL + 3) + 'H0Z"/>' + (ni >= 0 ? '<path class="ww-now" d="M' + f(nx) + ' ' + (SILL + 1.5) + 'l4.6 4.6l-4.6 4.6l-4.6 -4.6Z"/>' : '') + '<g class="nv-phase">' + phases + '</g></svg>' +
+      '<input type="range" min="1" max="' + weeks.length + '" step="1" value="' + initial + '" aria-label="Explore training week"></div><div class="nv-cast" aria-hidden="true"></div>' +
+      '';
+  }
+  /* the chosen week's light on the floor, a ray for each run in its colour */
+  function naveCast(week) {
+    const f = (v) => v.toFixed(1), x0 = (week.wk - 1) * NV.SLOT + (NV.SLOT - NV.G) / 2, today = todayISO();
+    const runs = [].concat(...week.days.map((d) => weekLight(DB.buildDay(d.iso), today).runs)).filter((r) => r.state !== 'off');
+    const km = (r) => (r.state === 'lit' ? r.got : r.plan), all = runs.reduce((n, r) => n + km(r), 0) || 1;
+    let u = 0, rays = '';
+    const lean = (180 - x0) * 0.16, X = (v) => Math.max(-20, x0 - 58 + lean) + v * 150;
+    runs.forEach((r) => { const v = u + km(r) / all, c = r.cls === 'race' || r.cls === 'quality' ? 'hard' : r.cls === 'long' ? 'long' : 'easy';
+      rays += '<path class="' + c + ' ' + r.state + '" fill="url(#nvc-' + c + ')" d="M' + f(x0 + u * NV.G) + ' 0H' + f(x0 + v * NV.G) + 'L' + f(X(v)) + ' 92H' + f(X(u)) + 'Z"/>'; u = v; });
+    return '<svg viewBox="0 0 360 92" preserveAspectRatio="none"><defs>' + ['easy', 'long', 'hard'].map((c) => '<linearGradient id="nvc-' + c + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="ws-' + c + '" stop-opacity="' + (c === 'hard' ? .7 : .5) + '"/><stop offset="1" class="ws-' + c + '" stop-opacity="0"/></linearGradient>').join('') + '</defs>' + rays + '</svg>';
   }
 
   function buildLandmarks(journey) {
@@ -5185,7 +5376,7 @@
     const at = (t) => y0 + len * t, X = (xx, y) => xx - (y - y0) * SK;
     let out = '', k = 0;
     const defs = [...new Set(cols)].map((c) => '<linearGradient id="' + id + 'p' + i + c + '" gradientUnits="userSpaceOnUse" x1="0" y1="' + y0 + '" x2="0" y2="' + f(at(1)) + '">' +
-      [[0, 1], [0.45, 0.62], [0.8, 0.16], [1, 0]].map(([o, a]) => '<stop offset="' + o + '" class="ws-' + c + '" stop-opacity="' + a + '"/>').join('') + '</linearGradient>').join('');
+      [[0, 1], [0.32, 0.6], [0.62, 0.18], [1, 0]].map(([o, a]) => '<stop offset="' + o + '" class="ws-' + c + '" stop-opacity="' + a + '"/>').join('') + '</linearGradient>').join('');
     while (k < cols.length) {
       let e = k; while (e < cols.length && cols[e] === cols[k]) e++;
       const a = at(k / cols.length), b = at(e / cols.length);
@@ -5250,7 +5441,8 @@
       const place = DB.skyPlace(d.iso), st = place && DB.sunTimes(d.iso, place.lat, place.lon, place.offsetMin);
       return st && st.set != null && d.run.startMin > 720 && d.run.endMin > st.set;
     }).length;
-    const km = anchor <= real ? fmt(DB.weekKm(bankedDone, anchor, bankedLog, runMoves).done) + ' of ' + fmt(plan) + ' km banked' : fmt(plan) + ' km planned';
+    const off = week7.reduce((n, d) => n + (d.run && getOvr(d.iso).skip[d.run.id] && !getOvr(d.iso).moved[d.run.id] ? d.run.run.km : 0), 0);
+    const km = anchor <= real ? fmt(DB.weekKm(bankedDone, anchor, bankedLog, runMoves).done) + ' of ' + fmt(plan) + ' km banked' + (off >= 0.05 ? ', ' + fmt(off) + ' skipped' : '') : fmt(plan) + ' km planned';
     const light = !runs.length ? 'no runs this week' : dark ? dark + ' of ' + runs.length + (dark === 1 ? ' finishes' : ' finish') + ' after sunset' : 'every run finishes in daylight';
     return { km, light };
   }
@@ -5455,7 +5647,6 @@
       view.appendChild(buildStrengthJourney(DB.strengthJourney({ done: bankedDone, ovr: getOvr, moveIn: getMoveIn, lifts: (ex) => readJSON(exKey(ex), []) }, today), journey));
     } else {
       view.appendChild(buildTrainingJourney(journey));
-      view.appendChild(buildWall(journey));
       view.appendChild(buildLandmarks(journey));
     }
 
@@ -5770,17 +5961,17 @@
       const ok = lens.filter((v) => v != null), lo = Math.min(...ok), hi = Math.max(...ok);
       const iLo = lens.indexOf(lo), iHi = lens.indexOf(hi), dl = lens[days - 1] - lens[0];
       /* a month that turns at a solstice says so; otherwise the net change */
-      const turn = iLo > 0 && iLo < days - 1 ? 'shortest day the ' + ordinal(iLo + 1) + ', ' + dur(lo)
-        : iHi > 0 && iHi < days - 1 ? 'longest day the ' + ordinal(iHi + 1) + ', ' + dur(hi) : '';
-      light = 'Sunset ' + DB.fmtHM(st0.set) + ' on the 1st, ' + DB.fmtHM(st1.set) + ' by the ' + ordinal(days) + ' · ' +
+      const turn = iLo > 0 && iLo < days - 1 ? 'shortest day ' + (iLo + 1) + ' ' + MONTHS[m - 1] + ', ' + dur(lo)
+        : iHi > 0 && iHi < days - 1 ? 'longest day ' + (iHi + 1) + ' ' + MONTHS[m - 1] + ', ' + dur(hi) : '';
+      light = 'Sunset ' + DB.fmtHM(st0.set) + ' on 1 ' + MONTHS[m - 1] + ', ' + DB.fmtHM(st1.set) + ' on ' + days + ' ' + MONTHS[m - 1] + ' · ' +
         (turn || 'days ' + (dl < 0 ? 'shorten' : 'lengthen') + ' by ' + dur(Math.abs(dl)));
     }
     const wks = rows.map((r) => DB.resolveBlock(r.iso)).filter((c) => c.block && c.block.id === 'marathon').map((c) => c.week);
     const wkLine = wks.length ? 'Weeks ' + roman(Math.min(...wks)) + '–' + roman(Math.max(...wks)) + ' of the block' : '';
-    const isPastMonth = ym + '-' + days < today, isFuture = ym + '-01' > today;
+    const isFuture = ym + '-01' > today;
     const tally = !runsPlanned ? 'No runs planned this month'
       : isFuture ? '<b>' + fmt(planned) + '</b> km planned · ' + runsPlanned + ' runs'
-      : '<b>' + fmt(got) + '</b> of ' + fmt(planned) + ' km recorded · ' + runsGot + ' of ' + runsPlanned + ' runs' + (isPastMonth ? '' : ' so far');
+      : '<b>' + fmt(got) + '</b> of ' + fmt(planned) + ' km recorded · ' + runsGot + ' of ' + runsPlanned + ' runs' + '';
     const name = MONTH_NAMES[m - 1];
     const head = el('<header class="kl-head">' +
       '<button class="nav" data-m="-1" aria-label="Previous month">‹</button>' +
@@ -5794,7 +5985,7 @@
     view.appendChild(el('<div class="kl-sub"><p class="kl-tally">' + tally + '</p>' + (wkLine ? '<p class="kl-wks">' + esc(wkLine) + '</p>' : '') + '</div>'));
     /* the tympanum */
     const ty = kalTympanum(ym, rows, lens, today);
-    const enters = ty.enter ? 'The sun enters ' + signName(ty.enter.s) + ' on the ' + ordinal(ty.enter.day) : '';
+    const enters = ty.enter ? 'The sun enters ' + signName(ty.enter.s) + ' on ' + ty.enter.day + ' ' + MONTHS[m - 1] : '';
     view.appendChild(el('<figure class="kl-tymp" role="img" aria-label="' + esc(ty.said) + '">' + ty.svg +
       '<figcaption><span class="kt-key-row" aria-hidden="true"><span><i class="k got"></i>banked</span><span><i class="k plan"></i>planned</span>' +
       '<span><i class="k miss"></i>missed</span><span><i class="k glory"></i>daylight</span></span>' +
@@ -5855,9 +6046,9 @@
   }
   function raceGoalHTML() {
     const R = raceNow(), P = PLAN.race;
-    const marks = [['target', P.goal, P.goalPace], ['fallback', P.fallback, P.fallbackPace], ['floor', P.floor, P.floorPace]]
+    const marks = [['first goal', P.goal, P.goalPace], ['fallback', P.fallback, P.fallbackPace], ['floor', P.floor, P.floorPace]]
       .filter(([k, name]) => name && name !== R.name && !(R.half && k === 'fallback'))
-      .map(([k, name, pace]) => k + ' <span class="nb">' + esc(name) + ' (' + esc(String(pace).replace(/\/km$/, '')) + ')</span>');
+      .map(([k, name, pace]) => k + ' <span class="nb">' + esc(name) + ' (' + esc(String(pace).replace(/\/km$/, '')) + '/km)</span>');
     const line = marks.join(' · ');
     return '<div class="rc-goal">' + esc(R.name) + '<small>' + esc(R.pace) + '/km</small></div>' +
       (R.half ? '<div class="rc-set">Your ' + esc(recordTime(R.half)) + ' half set it</div>' : '') +
@@ -5879,7 +6070,7 @@
     const section = (id, node) => { node.id = id; node.tabIndex = -1; return node; };
     /* the race gets a statement card, not a table — and no third countdown:
        the top bar carries it on every screen (v5.11) */
-    view.appendChild(el('<div class="ref ref-heading" id="ref-top"><h1>Reference</h1><p>Your training field guide</p></div>'));
+    view.appendChild(el('<div class="ref ref-heading" id="ref-top"><h1>Reference</h1></div>'));
     /* The field guide is a book (v4.78): a frontispiece (the race), then a
        contents page with every chapter numbered in red. Since v5.11 the
        contents page IS the chapters: each entry opens in place, where a
@@ -5904,13 +6095,14 @@
         '</details>'
       ));
     }
+    const clear = /CLEAR day expect (\d:\d\d)\s*[–-]\s*(\d:\d\d)/.exec(PLAN.tempoPaceNote);
     const paces = el(
       '<div class="ref" id="ref-paces" tabindex="-1">' +
       '<h2>Paces</h2>' + paceSpectrumHTML() + '<div class="ref-card pace-card">' +
       /* the staircase draws marathon pace in training and the race card
          names the fallback and the floor, so the list keeps the rest */
       PLAN.paces.filter((p) => !/^(Marathon pace in training|Fallback|Floor)/.test(p.type))
-        .map((p) => { const R = raceNow(); return R.half && /^Race target/.test(p.type) ? refRow('Race day (' + R.name + ')', R.pace + ' /km') : refRow(p.type, withZones(p.pace)); }).join('') + '</div>' +
+        .map((p) => { const R = raceNow(); return R.half && /^Race target/.test(p.type) ? refRow('Race day (' + R.name + ')', R.pace + ' /km') : refRow(p.type, withZones(p.pace) + (/threshold/i.test(p.type) && clear ? ', about ' + clear[1].replace(/\s/g, '') + '–' + clear[2] + ' /km on a clear day' : '')); }).join('') + '</div>' +
       mpStairsHTML() +
       (() => { const A = PLAN.recalibrationAnchors || [], txt = String(PLAN.recalibration || ''), cut = txt.indexOf('Race-day');
         if (!A.length || cut < 0) return '<div class="ref-note">' + esc(txt) + '</div>';
@@ -5971,7 +6163,6 @@
       if (!book.isConnected) node.before(book);
       book.appendChild(fold); fold.appendChild(node);
     });
-    view.querySelector('.ref-heading p').textContent = 'Your training field guide, in ' + roman(chapters) + ' chapters';
   }
 
   /* What each chapter would say if it could say one thing today: the figure
@@ -6180,7 +6371,7 @@
         tot[b.cat] = (tot[b.cat] || 0) + (e - s);
         const rc = b.run ? DB.runClass(b) : '';
         svg += '<rect class="wh-b' + (rc === 'quality' || rc === 'race' ? ' hard' : rc === 'long' ? ' long' : '') + '" x="' + (X(s) + 0.4).toFixed(1) + '" y="' + y +
-          '" width="' + Math.max(0.8, X(e) - X(s) - 0.8).toFixed(1) + '" height="' + RH + '" style="--c:' + (CAT_VAR[b.cat] || CAT_VAR.routine) + '"/>';
+          '" width="' + Math.max(0.8, X(e) - X(s) - 0.8).toFixed(1) + '" height="' + RH + '" style="--c:' + (CAT_HUE[b.cat] || CAT_HUE.routine) + '"/>';
       });
       svg += '<text class="wh-d' + (iso === today ? ' now' : '') + '" x="' + (L - 7) + '" y="' + (y + RH - 3) + '">' + DAY_SHORT[i].slice(0, 1) + '</text>';
       if (iso === today) svg += '<rect class="wh-today" x="' + (L - 1.5) + '" y="' + (y - 1.5) + '" width="' + (R - L + 3) + '" height="' + (RH + 3) + '" rx="2"/>';
@@ -6188,7 +6379,7 @@
     }
     const hrs = (m) => { const h = Math.round(m / 30) / 2; return (h === Math.round(h) ? h : h.toFixed(1)) + 'h'; };
     const cats = Object.keys(tot).sort((a, b) => tot[b] - tot[a]);
-    const legend = cats.map((c) => '<span><i class="wh-e" style="color:' + (CAT_VAR[c] || CAT_VAR.routine) + '">' + emblemSVG(emblemKind({ cat: c, title: '' })) + '</i>' +
+    const legend = cats.map((c) => '<span><i class="wh-e" style="color:' + (CAT_HUE[c] || CAT_HUE.routine) + '">' + emblemSVG(emblemKind({ cat: c, title: '' })) + '</i>' +
       esc(HOUR_NAMES[c] || c) + ' <b>' + hrs(tot[c]) + '</b></span>').join('') +
       '<span><i class="wh-e wh-night">' + emblemSVG('moon') + '</i>sleep <b>' + hrs(sleep) + '</b></span>';
     const H = TOP + 7 * (RH + GAP) - GAP + 4;
@@ -7462,7 +7653,7 @@
   function render() {
     DB.setRaceHalf(savedHalfSec());          // race day runs at the pace the half set (rule 7)
     if (typeof momentAbort === 'function') momentAbort();
-    if (state.view !== 'plan' && typeof hideMomentPill === 'function') hideMomentPill();
+    if (state.view !== 'plan' && typeof hideMomentPill === 'function' && !(momentPill && momentPill.classList.contains('stays'))) hideMomentPill();
     document.querySelectorAll('details[data-disclosure]').forEach(node => {
       if (node.open) openDetails.add(node.dataset.disclosure);
       else openDetails.delete(node.dataset.disclosure);
@@ -7533,7 +7724,7 @@
   let viewArriving = true;
   let artObserver = null, restObserver = null;
   function revealArt() {
-    const nodes = document.querySelectorAll('#view .daywheel, #view .wall, #view .journey-landmarks, #view .tl, #view .kl-tymp');
+    const nodes = document.querySelectorAll('#view .daywheel, #view .nave, #view .journey-landmarks, #view .tl, #view .kl-tymp');
     if (!('IntersectionObserver' in window)) { nodes.forEach((n) => n.classList.add('in')); return; }
     /* a quarter in view, or (for the tall timeline) a good stretch of it */
     if (!artObserver) artObserver = new IntersectionObserver((entries) => entries.forEach((e) => {
@@ -7636,6 +7827,8 @@
     if (document.hidden) return;
     refreshFocusClock();
     const iso = todayISO();
+    const typing = !!(document.activeElement && document.activeElement.closest && document.activeElement.closest('.fx-eat-form, .h-log.form, .xw-in'));
+    if (iso !== lastISO && typing) return;                   // midnight waits for the hand to finish
     if (iso !== lastISO) {           // midnight rollover
       const y = window.scrollY, turns = state.dateISO === lastISO;
       if (turns) state.dateISO = iso;
@@ -7650,16 +7843,17 @@
     const { cur, next, key } = nowAndNext(day, n), nxt = next[0];
     /* a new block redraws the day — but never under a hand typing the
        day's totals or a run; it waits for the next minute (v5.16) */
-    if (key !== nowKey) { if (!(document.activeElement && document.activeElement.closest && document.activeElement.closest('.fx-eat-form, .h-log.form, .xw-in'))) render(); return; }
+    if (key !== nowKey) { if (!typing) render(); return; }
     /* same block — just move the needle */
     const bar = document.querySelector('.nn-bar i');
     if (bar && cur) {
-      bar.style.width = Math.round(((n - cur.startMin) / (cur.endMin - cur.startMin)) * 100) + '%';
+      bar.style.width = Math.min(100, Math.round(((n - cur.startMin) / (blockEnd(cur) - cur.startMin)) * 100)) + '%';
     }
     const left = document.querySelector('.nn-left');
-    if (left && cur) left.textContent = fmtLeft(cur.endMin - n);
+    if (left && cur) left.textContent = blockEnd(cur) > n ? fmtLeft(blockEnd(cur) - n) : 'about now';
     const soon = document.querySelector('.nn-in');
-    if (soon && nxt) soon.textContent = fmtIn(nxt.startMin - n);
+    const gel = nextGel(cur, n);
+    if (soon && (gel || nxt)) soon.textContent = gel ? gelWhen(gel.at, n) : fmtIn(nxt.startMin - n);
     const clock = document.querySelector('.live-clock');
     if (clock) clock.textContent = DB.fmtHM(n);
     const hg = document.querySelector('.dw-handg');
@@ -7683,7 +7877,11 @@
      rollover then draws it. */
   let hiddenOn = null, hiddenAt = 0;
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) { hiddenOn = todayISO(); hiddenAt = Date.now(); return; }
+    if (document.hidden) {
+      /* figures still under the thumb are put down first, so they are kept */
+      const a = document.activeElement; if (a && a.closest && a.closest('.h-log.form')) a.blur();
+      hiddenOn = todayISO(); hiddenAt = Date.now(); return;
+    }
     if (hiddenOn === todayISO() && Date.now() - hiddenAt > 5 * 60000) foldRecapOnReturn();
     if (hiddenOn && hiddenOn !== todayISO()) {
       state.view = 'today'; state.dateISO = todayISO(); state.expanded = null;
@@ -7787,8 +7985,10 @@
     const far = Math.abs(dx) >= .28 * document.documentElement.clientWidth, flick = Math.abs(dx) >= 48 && Math.abs(dx) / Math.max(1, e.timeStamp - swipeT) > .35;
     const back = swipePeak && (swipePeak * dx < 0 || Math.abs(dx) < .7 * Math.abs(swipePeak));
     if (!(far || flick) || back || (Math.abs(dy) > 48 && !drag)) { dragEnd(false); return; }
+    const swiped = !!drag, W = document.documentElement.clientWidth;
     dragEnd(true);
-    const dir = dx < 0 ? 1 : -1;
+    const dir = dx < 0 ? 1 : -1, v = document.getElementById('view');
+    if (swiped) { v.style.setProperty('--from', (dir * (W - Math.abs(dx) * .86)).toFixed(0) + 'px'); setTimeout(() => v.style.removeProperty('--from'), 460); }
     if (state.view === 'today') {
       state.dateISO = DB.addDays(state.dateISO, dir);
       state.expanded = null;
@@ -8024,6 +8224,27 @@
     const all = (PLAN.hours && PLAN.hours.banked && PLAN.hours.banked[kind]) || [];
     return all.length ? all[(Math.max(1, n) - 1) % all.length] : null;
   }
+  /* the page's own total waits without the run, and takes it as the sky comes
+     back down (v6.2). Returns what puts the figures right. */
+  function holdTotal(m) {
+    const tot = document.querySelectorAll('.journey-totals b');
+    if (m.kind !== 'run' || tot.length < 2 || !(m.info.km > 0)) return null;
+    const km = parseFloat(tot[0].textContent.replace(/,/g, '')), n = parseInt(tot[1].textContent, 10), full = [tot[0].textContent, tot[1].textContent];
+    tot[0].textContent = String(Math.round((km - m.info.km) * 10) / 10); tot[1].textContent = String(n - 1);
+    let begun = false;
+    return (now) => {
+      if (now) { tot[0].textContent = full[0]; tot[1].textContent = full[1]; begun = true; return; }
+      if (begun) return;
+      begun = true;
+      const t0 = performance.now() + 800, step = (t) => {
+        const p = Math.max(0, Math.min(1, (t - t0) / 420)), e = 1 - Math.pow(1 - p, 3);
+        if (p >= 1 || !tot[0].isConnected) { tot[0].textContent = full[0]; tot[1].textContent = full[1]; return; }
+        if (p > 0) tot[0].textContent = (km - m.info.km * (1 - e)).toFixed(1);
+        requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    };
+  }
   function playMoment(m) {
     const motion = motionOK(), v = document.getElementById('view'), say = momentWords(m);
     const cur = motion ? (curtain || momentCurtain(null)) : null;
@@ -8047,6 +8268,7 @@
       showMomentPill(say.what, m);
       return;
     }
+    m.total = holdTotal(m);
     /* the iris: the journey opens through Today from the press */
     const Wv = window.innerWidth, Hv = window.innerHeight, R = Math.ceil(Math.max(Math.hypot(cur.x, cur.y), Math.hypot(Wv - cur.x, cur.y), Math.hypot(cur.x, Hv - cur.y), Math.hypot(Wv - cur.x, Hv - cur.y))) + 24;
     const vr = v.getBoundingClientRect(), at = ' at ' + (cur.x - vr.left).toFixed(1) + 'px ' + (cur.y - vr.top).toFixed(1) + 'px)';
@@ -8066,6 +8288,7 @@
       cur.el.remove();
       ring.remove();
       if (fig.isConnected && state.view === 'plan') momentZoom(fig, m, say);
+      else if (m.total) m.total(true);
     }, 820);
   }
   function momentCaption(fig, m, line) {
@@ -8077,7 +8300,7 @@
   }
   function momentZoom(fig, m, say) {
     const svg = fig.querySelector('svg');
-    if (!svg || !svg.viewBox || !svg.viewBox.baseVal) { momentCaption(fig, m, say.line); showMomentPill(say.what, m); return; }
+    if (!svg || !svg.viewBox || !svg.viewBox.baseVal) { if (m.total) m.total(true); momentCaption(fig, m, say.line); showMomentPill(say.what, m); return; }
     const r = svg.getBoundingClientRect(), Wv = document.documentElement.clientWidth, Hv = window.innerHeight;
     const u = svg.clientWidth / svg.viewBox.baseVal.width, ox = svg.clientLeft, oy = svg.clientTop;
     const stage = el('<div class="mo-stage" aria-hidden="true"></div>');
@@ -8087,7 +8310,7 @@
     let latin = null;
     if (hand) {
       const k = Math.min(1.7, Math.min(Wv - 48, 340) / hand.w, Hv * 0.13 / hand.h);
-      latin = el('<div class="mo-latin" aria-hidden="true" style="--en:' + Math.round(hand.ms * 0.8) + 'ms">' + hand.svg + '<i>' + esc(say.latin[1]) + '</i></div>');
+      latin = el('<div class="mo-latin" aria-hidden="true" style="--en:' + Math.round(hand.ms * 0.75) + 'ms">' + hand.svg + '<i>' + esc(say.latin[1]) + '</i></div>');
       latin.firstChild.style.width = (hand.w * k).toFixed(1) + 'px';
     }
     document.body.append(stage, words);
@@ -8100,7 +8323,7 @@
          (its zenith is the stage's own black), the new star in the
          middle, the sky's own ends permitting */
       const star = svg.querySelector('.sk-star[data-iso="' + m.iso + '"]'), px = ox + (star ? +star.getAttribute('cx') : svg.viewBox.baseVal.width / 2) * u;
-      s = (Hv - top) / r.height;
+      s = (foot - top) / (r.height * 158 / 190);                // its horizon stands above the caption (v6.2)
       tx = Math.min(-r.left, Math.max(Wv - r.left - s * r.width, Wv / 2 - r.left - s * px));
       ty = top - r.top;
     } else {
@@ -8113,6 +8336,7 @@
     }
     const live = momentLive = { stage, words, latin, svg, fig, m, say, timers: [], land: null, back: false };
     const later = (fn, ms) => live.timers.push(setTimeout(fn, ms));
+    if (m.total) { live.total = m.total; m.total = null; }
     stage.addEventListener('click', () => momentSkip(live));
     stage.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
     stage.addEventListener('wheel', (e) => e.preventDefault(), { passive: false });
@@ -8128,15 +8352,15 @@
       if (m.kind === 'run') {
         live.land = shootingStar(svg, m.iso, u * s, () => {
           later(() => words.classList.add('on'), 250);
-          later(() => momentBack(live), 2300);
+          later(() => momentBack(live), 2000);
         });
       } else {
         const slice = svg.querySelector('.rg-slice.pre');
         if (slice) { slice.classList.remove('pre'); slice.classList.add('fresh'); }
-        later(() => words.classList.add('on'), 700);
-        later(() => momentBack(live), 3000);
+        later(() => words.classList.add('on'), 1250);
+        later(() => momentBack(live), 3300);
       }
-    }, hand ? 550 + Math.round(hand.ms * 0.55) : 1000);
+    }, hand ? 550 + Math.round(hand.ms * (m.kind === 'run' ? 0.9 : 0.55)) : 1000);
   }
   /* a tap: land it now and go back */
   function momentSkip(live) {
@@ -8161,6 +8385,7 @@
     words.classList.add('off');
     svg.classList.remove('in');
     svg.style.transform = '';
+    if (live.total) live.total();
     setTimeout(() => {
       svg.classList.remove('mo-zoom');
       stage.remove(); words.remove();
@@ -8178,6 +8403,7 @@
     momentLive = null;
     live.back = true;
     live.timers.forEach(clearTimeout);
+    if (live.total) live.total(true);
     if (live.land) live.land(true);
     live.stage.remove(); live.words.remove();
     if (live.latin) live.latin.remove();
@@ -8246,6 +8472,16 @@
     clearTimeout(momentPillTimer);
     momentPillTimer = setTimeout(hideMomentPill, 12000);
   }
+  /* a tap that skipped several days is taken back by one (v6.2) */
+  function showUndoPill(put) {
+    hideMomentPill();
+const runs = put.filter((x) => x[2] === 'run').length, rest = put.length - runs, last = put[put.length - 1][0];
+    const what = [runs ? runs + (runs === 1 ? ' run' : ' runs') : '', rest ? rest + (rest === 1 ? ' session' : ' sessions') : ''].filter(Boolean).join(' and ');
+    momentPill = el('<div class="mo-back stays" role="status"><span class="mo-what">' + what + ' skipped, up to ' + DAY_NAMES[DB.dayIndex(last)].slice(0, 3) + ' ' + esc(fmtShort(last)) + '</span><button type="button">Undo</button><button type="button" class="mo-x" aria-label="Close">✕</button></div>');
+    momentPill.querySelector('.mo-x').addEventListener('click', hideMomentPill);
+    momentPill.querySelector('button').addEventListener('click', () => { put.forEach(([d, id]) => setSkip(d, id, false)); hideMomentPill(); render(); });
+    document.body.appendChild(momentPill);
+  }
   function hideMomentPill() {
     clearTimeout(momentPillTimer);
     if (momentPill) { momentPill.remove(); momentPill = null; }
@@ -8253,6 +8489,7 @@
 
   stravaReturn();
   render();
+  requestAnimationFrame(() => document.body.classList.add('ready'));
   if (openDetails.has('ref-strava') && state.view === 'ref') { const s = document.getElementById('ref-strava'); if (s) s.scrollIntoView({ block: 'start' }); }
   titleCard();
   /* This phone holds the only copy: ask the browser to keep it rather than

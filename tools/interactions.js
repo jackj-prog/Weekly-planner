@@ -268,7 +268,7 @@ function tcx() {
 async function marathonPace() {
   console.log('· marathon-pace check');
   let t = await open('2026-10-04', '13:00', SEED);
-  check(/5:20 · km 17–22/.test(await text(t.page, '.hero .h-mp')), 'run card shows where the MP finish starts');
+  check(/5:20\/km · km 17–22/.test(await text(t.page, '.hero .h-mp')), 'run card shows where the MP finish starts');
   check(await t.page.evaluate(() => { const r = document.querySelector('.hero .h-acts'); if (!r) return false; const [a, b] = r.children;
     return r.children.length === 2 && a.matches('.session-focus-open') && b.matches('.h-log') && Math.abs(a.getBoundingClientRect().top - b.getBoundingClientRect().top) < 1; }),
     'before the log, Focus and Log stand side by side at the card’s foot');
@@ -297,7 +297,7 @@ async function marathonPace() {
   await t.ctx.close();
   /* v5.19: sub-3:20 the target, and marathon pace earned step by step */
   t = await open('2026-10-18', '07:00', SEED);
-  check(/5:05–5:10 · km 19–26/.test(await text(t.page, '.hero .h-mp')), 'Sunday 18 Oct runs its last 8 at the ladder\u2019s first step: ' + await text(t.page, '.hero .h-mp'));
+  check(/5:05–5:10\/km · km 19–26/.test(await text(t.page, '.hero .h-mp')), 'Sunday 18 Oct runs its last 8 at the ladder\u2019s first step: ' + await text(t.page, '.hero .h-mp'));
   noErrors(t, 'MP step');
   await t.ctx.close();
   t = await open('2026-10-18', '13:00', { ...SEED, 'runlog-2026-10-18': { sec: 9600, hr: 150, km: 26, mpKm: 8, mpPaceSec: 300, mpHr: 158, cls: 'long' } });
@@ -305,15 +305,15 @@ async function marathonPace() {
   noErrors(t, 'MP step readback');
   await t.ctx.close();
   t = await open('2026-12-27', '07:00', { ...SEED, recal: '1:37:20' });
-  check(/4:55–4:58 · /.test(await text(t.page, '.hero .h-mp')), 'after a 1:37 half the dress rehearsal runs its MP at the pace the half set: ' + await text(t.page, '.hero .h-mp'));
+  check(/4:55–4:58\/km · the last 14–16 km/.test(await text(t.page, '.hero .h-mp')), 'after a 1:37 half the dress rehearsal runs its MP at the pace the half set: ' + await text(t.page, '.hero .h-mp'));
   await t.ctx.close();
   t = await open('2026-12-27', '07:00', SEED);
-  check(/4:44 · /.test(await text(t.page, '.hero .h-mp')), 'with no half saved, race-pace work names the target');
+  check(/4:44\/km · /.test(await text(t.page, '.hero .h-mp')), 'with no half saved, race-pace work names the target');
   await t.ctx.close();
   t = await open('2026-10-16', '12:00', SEED, 'ref');
   await t.page.evaluate(() => { document.getElementById('ref-paces').open = true; });
   const rc = (await text(t.page, '.race-card')).replace(/\s+/g, ' ');
-  check(/sub-3:20\s*4:44\/km/.test(rc) && /Fallback sub-3:30 \(4:58\) · floor 3:45 \(5:20\)/.test(rc), 'the race card names the target, the fallback and the floor: ' + rc.slice(0, 160));
+  check(/sub-3:20\s*4:44\/km/.test(rc) && /Fallback sub-3:30 \(4:58\/km\) · floor 3:45 \(5:20\/km\)/.test(rc), 'the race card names the target, the fallback and the floor: ' + rc.slice(0, 160));
   check(/^Week 16: 5:05–5:10\/km, this week’s step\.$/.test(await text(t.page, '.mp-ladder .is-now')), 'the stair says this week\u2019s step in words: ' + await text(t.page, '.mp-ladder .is-now'));
   const stair = await t.page.evaluate(() => ({ treads: [...document.querySelectorAll('.ms-tread')].map((n) => Number(n.getAttribute('d').split(' ')[1])), race: document.querySelector('.ms-race').textContent, now: document.querySelectorAll('.ms-tread.now').length,
     h: document.querySelector('.mp-ladder > svg').getBoundingClientRect().height, box: document.querySelector('.mp-ladder > svg').getAttribute('viewBox'), said: document.querySelector('.mp-ladder > svg').getAttribute('aria-label') }));
@@ -330,7 +330,7 @@ async function marathonPace() {
   const mp8top = { 'runlog-2026-11-08': { sec: 10084, hr: 154, km: 28, mpKm: 10, mpPaceSec: 312, mpHr: 160, cls: 'long' } };
   t = await open('2026-11-15', '07:00', { ...SEED, ...mp8 });
   let cell = await text(t.page, '.hero .h-mp');
-  check(/5:15–5:20 · 12 km/.test(cell) && /Back 5 s\/km from your 8 Nov run \(5:12 in Z4\)/.test(cell) && /ladder’s 4:52–4:57/.test(cell),
+  check(/5:15–5:20\/km · 12 km/.test(cell) && /Back 5 s\/km from your 8 Nov run \(5:12 in Z4\)/.test(cell) && /ladder’s 4:52–4:57/.test(cell),
     'a Z4 finish steps the next MP run back 5 s/km, and the card says which run and what the ladder holds: ' + cell);
   check(/MP segments 5:15–5:20\/km/.test(await text(t.page, '.hero .h-detail')), 'the prescription text names the same pace');
   check(await t.page.evaluate(() => (document.querySelector('.hero .h-detail').textContent.match(/\(148.?–.?162\)/g) || []).length) === 1, 'a zone’s range is given once in a text, not at every mention');
@@ -338,11 +338,11 @@ async function marathonPace() {
   await t.ctx.close();
   t = await open('2026-11-15', '07:00', { ...SEED, ...mp8top });
   cell = await text(t.page, '.hero .h-mp');
-  check(/5:10–5:15 · 12 km/.test(cell) && /Held from your 8 Nov run \(5:12, the top of Z3\)/.test(cell), 'the top of Z3 holds the pace it was run at: ' + cell);
+  check(/5:10–5:15\/km · 12 km/.test(cell) && /Held from your 8 Nov run \(5:12, the top of Z3\)/.test(cell), 'the top of Z3 holds the pace it was run at: ' + cell);
   await t.ctx.close();
   t = await open('2026-11-15', '07:00', { ...SEED, ...mp8, hr: null });
   cell = await text(t.page, '.hero .h-mp');
-  check(/4:52–4:57 · 12 km/.test(cell) && !/your 8 Nov run/.test(cell), 'with no zones set the ladder stands as written: ' + cell);
+  check(/4:52–4:57\/km · 12 km/.test(cell) && !/your 8 Nov run/.test(cell), 'with no zones set the ladder stands as written: ' + cell);
   await t.ctx.close();
   t = await open('2026-11-08', '15:00', { ...SEED, ...mp8top });
   const rb = await text(t.page, '.h-dc.mp');
@@ -372,18 +372,18 @@ async function marathonPace() {
   /* v5.20: rule 7 on race day */
   t = await open('2027-01-24', '05:10', { ...SEED, recal: '1:37:20' });
   meta = await text(t.page, '.hero .h-meta');
-  check(/PACE\s*4:58/.test(meta) && /06:45–10:25/.test(meta) && /GELS · 8/.test(meta), 'a 1:37 half re-paces race day: 4:58, to 10:25, eight gels: ' + meta.slice(0, 90));
+  check(/PACE\s*4:58/.test(meta) && /FINISH\s*10:15/.test(meta) && /GELS · 8/.test(meta), 'a 1:37 half re-paces race day: 4:58, finish 10:15, eight gels: ' + meta.slice(0, 90));
   check(/THE 3:30 PLAN — 4:58\/km, 5:00 out and 4:56 home/.test(await text(t.page, '.hero .pace-table, .hero table')) || /THE 3:30 PLAN/.test(await text(t.page, '.hero')), 'the split table is the 3:30 plan');
   check(/10:25/.test(await text(t.page, '.timeline, .tl')) || /10:25–11:45/.test(await t.page.evaluate(() => document.getElementById('view').textContent)), 'the finish moves with it on the timeline');
   noErrors(t, 'race day from the half');
   await t.ctx.close();
   t = await open('2027-01-24', '05:10', SEED);
   meta = await text(t.page, '.hero .h-meta');
-  check(/PACE\s*4:44/.test(meta) && /06:45–10:15/.test(meta) && /GELS · 7/.test(meta) && /THE 3:20 PLAN/.test(await text(t.page, '.hero')), 'with no half saved race day is the plan as written');
+  check(/PACE\s*4:44/.test(meta) && /FINISH\s*10:05/.test(meta) && /GELS · 7/.test(meta) && /THE 3:20 PLAN/.test(await text(t.page, '.hero')), 'with no half saved race day is the plan as written');
   await t.ctx.close();
   t = await open('2026-12-20', '12:00', { ...SEED, recal: '1:37:20' }, 'ref');
   const rcs = await text(t.page, '.race-card');
-  check(/^sub-3:30\s*4:58\/km$/.test((await text(t.page, '.race-card .rc-goal')).trim()) && /Your 1:37:20 half set it/.test(rcs) && /Target sub-3:20 \(4:44\) · floor 3:45 \(5:20\)/.test(rcs) && !/allback/.test(rcs), 'the race card leads with the race the half set, the first marks on one line: ' + rcs.slice(0, 200));
+  check(/^sub-3:30\s*4:58\/km$/.test((await text(t.page, '.race-card .rc-goal')).trim()) && /Your 1:37:20 half set it/.test(rcs) && /First goal sub-3:20 \(4:44\/km\) · floor 3:45 \(5:20\/km\)/.test(rcs) && !/allback/.test(rcs), 'the race card leads with the race the half set, the first marks on one line: ' + rcs.slice(0, 200));
   await t.page.evaluate(() => { ['ref-paces', 'ref-tune-up-recalibrator'].forEach((id) => { document.getElementById(id).open = true; }); });
   check(await text(t.page, '.pace-spectrum .ps-race') === '4:58' && await text(t.page, '.pace-spectrum .ps-l.mp') === 'RACE' && /first target 4:44/.test(await text(t.page, '.pace-spectrum figcaption')), 'and the pace line pins the race pace, the first target behind it');
   check(/^Race day \(sub-3:30\)4:58\/km$/.test((await t.page.$eval('#ref-paces .pace-row.numeric', (n) => n.textContent)).trim()) && await text(t.page, '.ms-race') === 'RACE 4:58' && /^Week 25: 4:55–4:58\/km, the pace your half set/.test(await text(t.page, '.mp-ladder .is-now')), 'the list and the stair say the same');
@@ -393,7 +393,7 @@ async function marathonPace() {
   check(!(await t.page.$('.race-card .rc-set')), 'a time tried before the half is run re-paces nothing');
   await t.ctx.close();
   t = await open('2026-12-06', '07:00', { ...SEED, recal: '1:37:20' });
-  check(/4:45–4:50 · /.test(await text(t.page, '.hero .h-mp')), 'nor does it move an MP session before the half: ' + await text(t.page, '.hero .h-mp'));
+  check(/4:45–4:50\/km · /.test(await text(t.page, '.hero .h-mp')), 'nor does it move an MP session before the half: ' + await text(t.page, '.hero .h-mp'));
   await t.ctx.close();
 
   /* v5.20: Week 21’s pace rehearsal */
@@ -451,16 +451,16 @@ async function cinema() {
   /* v6.0: race morning's card holds the dark until the sun is up */
   const dawnAt = async (time) => { const tt = await open('2027-01-24', time, SEED); const r = await tt.page.evaluate(() => { const s = document.querySelector('.hero.race').style, q = document.querySelector('#daysky svg'); return [parseInt(s.getPropertyValue('--dawn-top')), parseInt(s.getPropertyValue('--dawn-foot')), q.classList.contains('red')]; }); await tt.ctx.close(); return r; };
   const d0 = await dawnAt('05:10'), d1 = await dawnAt('06:50'), d2 = await dawnAt('08:00');
-  check(d0[0] < 10 && d0[1] < 50 && d1[1] > d0[1] && d2[0] === 100 && d2[1] === 100 && d0[2], 'race morning rises: black before dawn, all red once the sun is up, under a red dawn: ' + JSON.stringify([d0, d1, d2]));
+  check(d0[0] < 10 && d0[1] < 50 && d1[1] > d0[1] && d2[0] >= 40 && d2[1] >= 60 && d2[1] < 70 && d0[2], 'race morning rises: black before dawn, deep red once the sun is up but never brighter than its lit glass, under a red dawn: ' + JSON.stringify([d0, d1, d2]));
   await t.ctx.close();
   t = await open('2027-02-10', '12:00', SEED);
   check(/24 JAN\s*not recorded/.test(await text(t.page, '#hdr-count')), 'no countdown once the race is past, and no claim it was run: ' + await text(t.page, '#hdr-count'));
   await t.ctx.close();
   t = await open('2026-09-29', '12:00', SEED);
   await t.page.click('[data-nav="more"]'); await t.page.click('[data-nav="plan"]'); await t.page.waitForTimeout(150);
-  check((await t.page.$$('.wall .wl-cols .wl')).length === 210, 'the wall draws all 210 days');
+  check((await t.page.$$('.nave .nv-l')).length === 30 && (await t.page.$$('.nave .nv-p.lit')).length > 0, 'the block stands as thirty windows, the recorded runs lit in them');
   check((await t.page.$$('.sky .sk-star')).length >= 6 && !!(await t.page.$('.sky .sk-sun')), 'the night sky draws recorded runs as stars and the race as a sunrise');
-  check(/RUNS SO FAR/.test(await text(t.page, '.wall-head')), 'the wall counts runs so far');
+  check(/\d+ of \d+ planned runs so far/.test(await text(t.page, '.nave .journey-chart-label')), 'the block counts runs so far');
   check((await text(t.page, '.journey-event.next .journey-event-index')) === 'II', 'key days are numbered in Roman numerals');
   const next = await t.page.$$('.journey-event.next');
   check(next.length === 1 && /PARKRUN/.test(await next[0].textContent()), 'exactly one key day lit: the next one');
@@ -533,7 +533,7 @@ async function cinema() {
   await t.ctx.close();
   t = await open('2026-10-05', '16:40', SEED);
   await t.page.click('.gd-go'); await t.page.click('.focus-jump'); await t.page.click('.focus-go');
-  check((await text(t.page, '.focus-ex-num')) === 'II' && (await t.page.$$('.focus-ex-progress i.past')).length === 1, 'gym focus numbers each exercise in numerals and lights the ones behind it');
+  check((await text(t.page, '.focus-ex-num')) === 'II' && new Set(await t.page.$$eval('.gr-s.on', (n) => n.map((x) => x.dataset.lift))).size === 1, 'gym focus numbers each exercise in numerals and lights the ones behind it');
   await t.ctx.close();
   // v4.80: Reference instruments
   t = await open('2026-10-01', '12:00', SEED, 'ref');
@@ -663,7 +663,7 @@ async function cinema() {
   check(/^MARATHON PACE4:55–4:58\/kmZ3/.test(await text(t.page, '.focus-facts > .gov')), 'the last MP reps are run at race pace, in Z3: ' + await text(t.page, '.focus-facts'));
   await t.ctx.close();
   t = await open('2027-01-24', '05:30', Object.assign({}, SEED, { recal: '1:37:30' }));
-  check(!/[\u{1F1E6}-\u{1F1FF}\u2600-\u27BF]\uFE0F?/u.test((await text(t.page, '.tl')).replace(/[✓✕]/g, '')) && /Marathon — 42.2/.test(await text(t.page, '.hero .h-session')), 'race day carries no colour emoji: ' + ((await text(t.page, '.tl')).match(/.{12}[\u{1F1E6}-\u{1F1FF}\u2600-\u27BF].{4}/gu) || []).join(' | ') + ' ' + await text(t.page, '.hero .h-session'));
+  check(!/[\u{1F1E6}-\u{1F1FF}\u2600-\u27BF]\uFE0F?/u.test((await text(t.page, '.tl')).replace(/[✓✕]/g, '')) && /^Marathon$/.test((await text(t.page, '.hero .h-session')).trim()), 'race day carries no colour emoji: ' + ((await text(t.page, '.tl')).match(/.{12}[\u{1F1E6}-\u{1F1FF}\u2600-\u27BF].{4}/gu) || []).join(' | ') + ' ' + await text(t.page, '.hero .h-session'));
   await t.page.click('.hero .session-focus-open');
   check(/^RACE PACE4:58\/km/.test(await text(t.page, '.focus-facts > .gov')) && /FINISHsub-3:30/.test(await text(t.page, '.focus-facts')) && (await t.page.$$('.fw .fv')).length === 8, 'race day is briefed at the race the half set, eight gels: ' + await text(t.page, '.focus-facts'));
   noErrors(t, 'race focus');
@@ -711,10 +711,10 @@ async function cinema() {
   await t.ctx.close();
   // v4.86: the journey's week explorer, the pace spectrum, the week in hours
   t = await open('2026-10-01', '12:00', SEED, 'plan');
-  const jd = await t.page.$$eval('.journey-days button', (ns) => ns.map((n) => n.className));
-  check(jd.length === 7 && jd.filter((c) => /jd-hard/.test(c)).length === 1 && jd.filter((c) => /jd-long/.test(c)).length === 1 && jd.some((c) => /jd-rest/.test(c)),
-    'the journey’s week explorer lights the hard day red, the long run white, and rests the rest: ' + jd.join(' | '));
-  check((await t.page.$$('.journey-days .jd-emb svg')).length + (await t.page.$$('.journey-days .jd-moon')).length === 7, 'every explorer day carries an emblem or the night’s moon');
+  const cast = async (wk) => { await t.page.$eval('.nave input', (n, v) => { n.value = v; n.dispatchEvent(new Event('input', { bubbles: true })); }, String(wk)); return t.page.evaluate(() => ({ wk: document.querySelector('.nv-l.sel').dataset.wk, head: document.querySelector('.journey-week-head').textContent, rays: [...document.querySelectorAll('.nv-cast path[d]')].map((n) => n.getAttribute('class')) })); };
+  const c12 = await cast(12), c30 = await cast(30);
+  check(c12.wk === '12' && /Week 12/.test(c12.head) && / of 43 km/.test(c12.head) && c12.rays.filter((c) => /hard/.test(c)).length === 1 && c12.rays.filter((c) => /long/.test(c)).length === 1, 'dragging over the wall chooses a week and throws its runs’ light on the floor, red hard, white long: ' + JSON.stringify(c12));
+  check(c30.wk === '30' && /61\.2 km planned/.test(c30.head), 'a week still ahead gives what it asks for: ' + c30.head);
   await t.ctx.close();
   t = await open('2026-10-01', '12:00', SEED, 'ref');
   check(!!(await t.page.$('#ref-paces .pace-spectrum .ps-easy')) && !!(await t.page.$('#ref-paces .pace-spectrum .ps-mp')) && /easy → target/.test(await text(t.page, '#ref-paces .pace-spectrum')),
@@ -880,7 +880,7 @@ async function cinema() {
   await t.ctx.close();
   t = await open('2026-12-01', '12:00', SEED);
   await t.page.click('[data-nav="more"]'); await t.page.click('.sheet-item[data-nav="kal"]');
-  check(/shortest day the 21st, 7h\s\d\dm/.test(await text(t.page, '.kl-light')), 'December names the shortest day: ' + await text(t.page, '.kl-light'));
+  check(/shortest day 21 Dec, 7h\s\d\dm/.test(await text(t.page, '.kl-light')), 'December names the shortest day: ' + await text(t.page, '.kl-light'));
   await t.page.click('.kl-head .nav[data-m="1"]');
   check(/days lengthen by (\d+h\s\d\dm|\d+\smin)$/.test(await text(t.page, '.kl-light')), 'January says the days lengthen');
   await t.ctx.close();
@@ -928,7 +928,7 @@ async function cinema() {
     sign: (document.querySelector('.kt-sign.enter') || {}).textContent, light: (document.querySelector('.kl-light') || { textContent: '' }).textContent.replace(/\s+/g, ' '),
     rays: document.querySelectorAll('.kl-tymp .kt-ray').length, key: document.querySelectorAll('.kl-tymp .kt-key').length, hand: !!document.querySelector('.kl-tymp .kt-hand'),
     names: Array.from(document.querySelectorAll('.kl-row .kl-n')).slice(0, 7).map((n) => n.textContent.replace(/\u2060/g, '').replace(/\s+/g, ' ')), title: document.querySelector('.kl-title .sr').textContent }));
-  check(kal.rows === 31 && kal.today === '1' && kal.title === 'October 2026' && /Scorpio/.test(kal.sign) && /^The sun enters Scorpio on the 23rd · /.test(kal.light), 'October on one page, today ringed, the sun entering Scorpio on the 23rd: ' + JSON.stringify(kal));
+  check(kal.rows === 31 && kal.today === '1' && kal.title === 'October 2026' && /Scorpio/.test(kal.sign) && /^The sun enters Scorpio on 23 Oct · /.test(kal.light), 'October on one page, today ringed, the sun entering Scorpio on the 23rd: ' + JSON.stringify(kal));
   check(kal.red.join() === '31 PARKRUN 5K PB' && kal.moons === 31 && kal.arch === 31 && kal.quarters >= 3 && kal.quarters <= 5, 'the parkrun is the month\u2019s red-letter day, and every night has its moon, the quarters marked on the arch');
   check(kal.rays === 22 && kal.key === 1 && kal.hand && kal.names.join('|') === 'Easy|rest|Recovery|Long 22 — last 6 @ MP|rest|Easy|Easy', 'each run is a ray from the sun, the key day starred, the hand at today, and each day named: ' + kal.names.join('|'));
   await t.page.click('.kl-head .nav[data-m="-1"]');
@@ -985,8 +985,8 @@ async function cinema() {
     await mon.page.click('.pv-open');
     check(!!(await mon.page.$('.wk-window .seal')), 'a week whose moved run was done elsewhere in the week is still sealed');
     await mon.page.click('[data-nav="more"]'); await mon.page.click('.sheet-item[data-nav="plan"]');
-    const wall = await mon.page.$$eval('.wall-grid .wl-col', (cols) => [cols[13].children[1].className, cols[13].children[4].className]);
-    check(/drop/.test(wall[0]) && /ran easy/.test(wall[1]), 'the block wall reads the old day as moved and the new day as run: ' + wall.join(' | '));
+    const wall = await mon.page.$eval('.nv-l[data-wk="14"]', (g) => [g.querySelectorAll('.nv-p.lit').length, g.querySelectorAll('.nv-p.miss').length]);
+    check(wall[0] >= 5 && wall[1] === 0, 'the block’s window for that week is full, the moved run lit once and nothing missed: ' + wall.join(' lit, ') + ' missed');
     await mon.page.click('.journey-open');
     check(/^Week 15/.test(await text(mon.page, '#view h1')) && /week/i.test(await text(mon.page, '.tab.active')), 'Open week from the journey lands on that week');
     noErrors(mon, 'moved runs banked');
@@ -1056,7 +1056,7 @@ async function cinema() {
   check(/17:10–17:43 · 5\u00a0km · 23 min left/.test(await t.page.$eval('.nownext .nn-time', (n) => n.textContent)), 'Now, mid-run, reads window · distance · time left');
   await t.ctx.close();
   t = await open('2026-10-04', '08:20', SEED);
-  check(!/km/.test(await t.page.$eval('.nownext .nn-next', (n) => n.textContent)), 'a title that already says 22 is not told again');
+  check(((await t.page.$eval('.nownext .nn-next', (n) => n.textContent)).match(/22/g) || []).length === 1, 'a title that already says 22 is not told again');
   await t.ctx.close();
   // v5.0.9: the Paces card — units small, "see below" a way there
   t = await open('2026-10-01', '12:00', SEED, 'ref');
@@ -1104,7 +1104,7 @@ async function cinema() {
   check(!!(await t.page.$('.fitness .ef-chart svg .ef-fit')) && /^Easy runs at \d+ bpm: \d:\d\d\/km, /.test(await text(t.page, '.fitness .fit-say')), 'the journey carries the efficiency chart and its verdict in a line: ' + await text(t.page, '.fitness .fit-say'));
   const letters = await t.page.$$eval('.journey-event', (ns) => ns.map((n) => (/\bdone\b/.test(n.className) ? 'd' : /\bmissed\b/.test(n.className) ? 'm' : /\bnext\b/.test(n.className) ? 'n' : 'a')).join(''));
   check(/^[dm]naaaa$/.test(letters), 'the key days read recorded or missed, next, then ahead: ' + letters);
-  check(await t.page.evaluate(() => [...document.querySelectorAll('.journey-days button')].every((b) => { const e = b.querySelector('.jd-emb svg'), p = b.querySelector('.journey-day-plot'); return !e || e.getBoundingClientRect().bottom <= p.getBoundingClientRect().top + .5; })), 'the winged foot stands clear of its bar');
+  check(await t.page.evaluate(() => { const a = document.querySelector('.nave input').getBoundingClientRect(), b = document.querySelector('.nv-wall svg').getBoundingClientRect(); return Math.abs(a.width - b.width) < 1 && a.height > 150; }), 'the whole wall is the control: a finger anywhere on it chooses a week');
   await t.page.click('.fit-more'); await t.page.waitForTimeout(200);
   check(await t.page.evaluate(() => { const d = document.getElementById('ref-log'); return !!(d && d.open); }), 'and opens the Training log');
   noErrors(t, 'fitness on the journey');
@@ -1225,7 +1225,7 @@ async function layouts() {
   const ring = async () => { await t.page.click('[data-nav="today"]'); await t.page.waitForTimeout(100); return (await text(t.page, '.timeline-head .rg-t')).split('/')[0]; };
   const r = await ring();
   await t.page.click('[data-nav="more"]'); await t.page.waitForTimeout(250); await t.page.click('.sheet-item[data-nav="plan"]'); await t.page.waitForTimeout(200);
-  const planned = await t.page.$$eval('.journey-week-numbers b', (n) => n[1].textContent);
+  const planned = await text(t.page, '.nv-km b');
   check(parseFloat(r) === parseFloat(planned) && wkHead === parseFloat(r) && parseFloat(r) === 0, 'a log dated after today is banked nowhere yet: Today ' + r + ' = Week ' + wkHead + ' = Plan ' + planned);
   await t.page.click('[data-nav="more"]'); await t.page.waitForTimeout(250); await t.page.click('.sheet-item[data-nav="ref"]'); await t.page.waitForTimeout(150);
   await t.page.evaluate(() => document.querySelectorAll('.ref-fold').forEach((d) => { d.open = true; }));
@@ -1304,7 +1304,7 @@ async function vigil() {
   check(r.big === '3:24:11' && r.centre === 1 && r.spent === 31 && r.line === 'Run on 24 January 2027.', 'after it: the time, the centre candle, the date: ' + r.big + ' · ' + r.line);
   await r.t.ctx.close();
   r = await at('2027-01-25', '10:00');
-  check(!/^Run on/.test(r.line) && /Nothing is recorded/.test(r.line), 'unrecorded, it does not claim the race was run: ' + r.line);
+  check(!/^Run on/.test(r.line) && /The race was on/.test(r.line), 'unrecorded, it does not claim the race was run: ' + r.line);
   await r.t.ctx.close();
 
   /* the road says exactly what race day says, at either pace */
@@ -1338,7 +1338,7 @@ async function vigil() {
   let t = await open('2027-01-24', '08:30', { ...SEED, recal: '1:37:30' });
   await top(t);
   let x = await road(t);
-  check(/Now 08:30/.test(x.now) && /km 21\.0/.test(x.now) && /halfway at 08:30/.test(x.now) && /gel V at 08:50/.test(x.now), 'during the race: where the plan has you: ' + x.now);
+  check(/at 08:30/.test(x.now) && /km 21\.0/.test(x.now) && /Half\s*08:30/.test(x.now) && /Gel V\s*08:50/.test(x.now), 'during the race: where the plan has you: ' + x.now);
   check(await t.page.evaluate(() => { const r = document.querySelector('.vr-here .dot').getBoundingClientRect(); return r.top > 100 && r.bottom < innerHeight - 100; }), 'and the road opens on that point');
   await t.ctx.close();
 
@@ -1983,6 +1983,7 @@ async function moments() {
   t = await open('2026-10-14', '20:30', SEED);
   await t.page.click('.tl-card:has-text("Push") .session-focus-open');
   await t.page.waitForTimeout(200);
+  await t.page.click('.focus-back');                 // it opened on its first lift (v6.2)
   await t.page.click('.focus-done');
   await t.page.waitForTimeout(1500);
   check(!!(await t.page.$('dialog.session-focus[open], dialog[open]')) && !(await view(t)).plan, 'ticked in Focus: nothing moves while Focus is open');
@@ -2141,9 +2142,9 @@ async function flows() {
   /* the ruled facts lead with what governs */
   const facts = async (d, seed) => { const f = await open(d, '07:10', seed); const v = await f.page.$$eval('.hero .h-meta > span', (ns) => ns.map((n) => n.textContent.replace(/\s+/g, ' ').trim())); const st = await text(f.page, '.hero .h-state'); await f.ctx.close(); return { v, st }; };
   let f = await facts('2026-12-16', ZONES);
-  check(f.v[0] === 'HEART RATE134\u2013148Z2' && /^PACE/.test(f.v[1]) && /^SHOE/.test(f.v[2]) && /17:10\u201317:59/.test(f.st), 'easy: heart rate first, the hours in the state line: ' + f.v.join(' | ') + ' · ' + f.st);
+  check(f.v[0] === 'HEART RATE · Z2134\u2013148bpm' && /^PACE/.test(f.v[1]) && /^SHOE/.test(f.v[2]) && /17:10\u201317:59/.test(f.st), 'easy: heart rate first, the hours in the state line: ' + f.v.join(' | ') + ' · ' + f.st);
   f = await facts('2026-12-23', ZONES);
-  check(f.v[0] === 'HEART RATE162\u2013176Z4', 'threshold leads with its heart rate: ' + f.v.join(' | '));
+  check(f.v[0] === 'HEART RATE · Z4162\u2013176bpm', 'threshold leads with its heart rate: ' + f.v.join(' | '));
   f = await facts('2026-12-27', ZONES);
   check(/^MARATHON PACE.*Z3 · 148\u2013162 bpm/.test(f.v[0]), 'marathon pace leads by pace, with its heart rate: ' + f.v[0]);
   f = await facts('2026-12-16', { x: '1' });
@@ -2265,7 +2266,7 @@ async function fuel() {
   await t.ctx.close();
   t = await open('2026-10-11', '12:00', Object.assign({}, SEED, { body: { kg: 70, cm: 175, age: 30, sex: 'm', act: 'desk', at: '2026-10-11' }, 'runlog-2026-10-11': { sec: 7200, hr: 150, km: 20 } }));
   check(/^3,650\s*kcal$/.test(await text(t.page, '.fx .fx-v')), 'a logged run counts as run (20 km logged against 24 planned): ' + await text(t.page, '.fx .fx-v'));
-  check(/^Up to two hours · carbs 8 g\/kg$/.test(await text(t.page, '.fx-why')), 'the run as logged, 2:00 → up to two hours; carbs the rest at 8 g/kg: ' + await text(t.page, '.fx-why'));
+  check(/^One to two hours · carbs 8 g\/kg$/.test(await text(t.page, '.fx-why')), 'the run as logged, 2:00 → one to two hours; carbs the rest at 8 g/kg: ' + await text(t.page, '.fx-why'));
   await t.page.click('.nav[data-d="-1"]');
   await t.page.waitForTimeout(250);
   check(/carb-forward for tomorrow’s 24 km/.test(await text(t.page, '.fx-why')), 'the evening before carries the carb-forward dinner: ' + await text(t.page, '.fx-why'));
@@ -2575,6 +2576,94 @@ async function sweep() {
   await t.ctx.close();
 }
 
+async function specialists() {
+  console.log('· v6.2: the four specialists');
+  const ZONES = { hr: { rest: 50, max: 190 } };
+  /* the marathon cannot be done before its gun, and hangs as its own window */
+  let t = await open('2027-01-24', '05:10', ZONES);
+  check(!(await t.page.$('.hero.race .h-tick')) && (await t.page.$$('.hero .mw .race')).length === 43 && (await t.page.$$('.hero .mw .gel')).length === 7 && (await t.page.$$('.hero .mw .on')).length === 0,
+    'before the gun: no tick to touch by mistake, and a dark window of 42 lights, a sliver and seven gels');
+  check((await text(t.page, '.hero .h-session')) === 'Marathon', 'the race is named once');
+  await t.ctx.close();
+  t = await open('2027-01-24', '08:15', ZONES);
+  const mid = await t.page.evaluate(() => ({ on: document.querySelectorAll('.hero .mw .race.on').length, next: document.querySelector('.nn-next').textContent.replace(/\s+/g, ' '), gel: [...document.querySelectorAll('.g-times i')].map((n) => n.className), tick: !!document.querySelector('.h-tick') }));
+  check(mid.on >= 17 && mid.on <= 20 && /08:25 ?Gel IV of 7 in 10 min/.test(mid.next) && mid.gel.filter((c) => c === 'past').length === 3 && mid.gel[3] === 'next' && mid.tick, 'during the race the window is lit to the plan’s kilometre and next is the next gel: ' + JSON.stringify(mid));
+  await t.ctx.close();
+  t = await open('2027-01-27', '09:40', { ...ZONES, 'runlog-2027-01-24': { sec: 12027, hr: 165, km: 42.2, cls: 'race' } });
+  check(/3:20:27/.test(await text(t.page, '.rest-window')), 'the finished window hangs over the days after it');
+  await t.page.click('.rest-window'); await t.page.waitForTimeout(150);
+  check(!!(await t.page.$('.vigil[open]')), 'and opens the race');
+  noErrors(t, 'after the race');
+  await t.ctx.close();
+  /* a run by heart rate is read against it */
+  t = await open('2026-12-20', '14:40', { ...ZONES, 'runlog-2026-12-20': { sec: 7920, hr: 156, km: 22, cls: 'long' } });
+  await t.page.evaluate(() => { const b = document.querySelector('.rb'); if (b.getAttribute('aria-expanded') !== 'true') b.click(); });
+  check(/^8 bpm over Z2 · set at 134–148/.test(await text(t.page, '.zone-gap')) && !(await t.page.isVisible('.rb-figs')) && await t.page.isVisible('.recap-distance'), 'opened, the figures stand once, in the recap; it sets the heart rate against the zone it was set in: ' + await text(t.page, '.zone-gap'));
+  await t.ctx.close();
+  /* the plan's guess is a hint, and what is typed is kept */
+  t = await open('2026-12-15', '19:00', ZONES);
+  await t.page.click('.runlogger button.h-log'); await t.page.waitForTimeout(150);
+  const blank = await t.page.$eval('[data-log-field="sec"]', (n) => [n.value, n.placeholder]);
+  await t.page.click('.rl-save');
+  check(blank[0] === '' && /^\d\d:\d\d$/.test(blank[1]) && !(await t.json('runlog-2026-12-15')) && /Enter the time you ran/.test(await text(t.page, '.log-error')), 'an estimate cannot be saved as a run: ' + blank.join('|'));
+  await t.page.fill('[data-log-field="sec"]', '42:10'); await t.page.dispatchEvent('[data-log-field="sec"]', 'change');
+  await t.page.click('.rl-x'); await t.page.reload({ waitUntil: 'load' }); await t.page.waitForTimeout(300);
+  await t.page.evaluate(() => { const b = document.querySelector('[data-missed="log"], .runlogger button.h-log'); b.click(); }); await t.page.waitForTimeout(150);
+  check((await t.page.$eval('[data-log-field="sec"]', (n) => n.value)) === '42:10' && /Picked up where you left it/.test(await text(t.page, '.log-note')), 'a half-typed log survives the app being closed');
+  await t.page.click('.log-fresh'); await t.page.waitForTimeout(150);
+  check((await t.page.$eval('[data-log-field="sec"]', (n) => n.value)) === '' && !(await t.json('draft-2026-12-15')), 'Start again clears it');
+  await t.page.fill('[data-log-field="sec"]', '42:10'); await t.page.dispatchEvent('[data-log-field="sec"]', 'change'); await t.page.click('.rl-save'); await t.page.waitForTimeout(200);
+  check((await t.json('runlog-2026-12-15')).sec === 2530 && !(await t.json('draft-2026-12-15')), 'saving keeps the run and drops the draft');
+  noErrors(t, 'draft');
+  await t.ctx.close();
+  /* ill in race week: the runs go, the marathon stays, one tap brings them back */
+  t = await open('2027-01-19', '09:00', ZONES);
+  await t.page.click('.tl-card.slim .more-btn'); await t.page.click('[data-act="illweek"]'); await t.page.waitForTimeout(150);
+  const race = await t.json('ovr-2027-01-24'), thu = await t.json('ovr-2027-01-21');
+  check(!(race && Object.keys(race.skip || {}).length) && Object.values(thu.skip).some(Boolean) && /^4 runs skipped, up to Sat 23 Jan/.test(await text(t.page, '.mo-back')), 'ill to Sunday skips the runs and never the marathon: ' + await text(t.page, '.mo-back'));
+  await t.page.click('.mo-back button'); await t.page.waitForTimeout(150);
+  check(!Object.values((await t.json('ovr-2027-01-21')).skip || {}).some(Boolean) && !(await t.page.$('.mo-back')), 'Undo brings them all back');
+  await t.ctx.close();
+  /* ill from a gym Monday: the button is there, gym goes with the runs, what was done stays, the way back waits */
+  t = await open('2026-12-14', '12:00', { ...ZONES, 'runlog-2026-12-15': { sec: 2500, hr: 140, km: 7 } });
+  await t.page.click('.tl-card:has-text("Gym") .more-btn'); await t.page.click('[data-act="illweek"]'); await t.page.waitForTimeout(150);
+  const illMon = await t.json('ovr-2026-12-14');
+  check(Object.keys(illMon.skip).some((k) => /gym/.test(k)) && /^5 runs and \d sessions skipped, up to Sun 20 Dec|^4 runs and \d sessions skipped/.test(await text(t.page, '.mo-back')), 'a gym day can say ill, and the gym rests too: ' + await text(t.page, '.mo-back'));
+  await t.page.click('[data-nav="week"]'); await t.page.waitForTimeout(150);
+  check(!!(await t.page.$('.mo-back')), 'the way back is still there after looking at the week');
+  await t.page.click('.mo-back button'); await t.page.waitForTimeout(150);
+  check(!Object.values((await t.json('ovr-2026-12-14')).skip || {}).some(Boolean), 'and it undoes the gym as well');
+  noErrors(t, 'ill week');
+  await t.ctx.close();
+  t = await open('2026-12-15', '18:30', { ...ZONES, 'done-2026-12-15': { 't1710-run': true } });
+  await t.page.click('.tl-card.slim .more-btn'); await t.page.click('[data-act="illweek"]'); await t.page.waitForTimeout(150);
+  check(!Object.values(((await t.json('ovr-2026-12-15')) || {}).skip || {}).some(Boolean), 'a run already done is not skipped by falling ill after it');
+  await t.ctx.close();
+  /* a gel due is still the one to take */
+  t = await open('2027-01-24', '08:27', ZONES);
+  check(/Gel IV of 7 now/.test((await text(t.page, '.nn-next')).replace(/\s+/g, ' ')) && /06:45–10:05/.test(await text(t.page, '.nn-time')), 'a gel stays up for five minutes after its time, and Now counts to the race’s own finish: ' + await text(t.page, '.nn-next'));
+  await t.ctx.close();
+  t = await open('2027-01-24', '06:20', ZONES);
+  check(!(await t.page.$('.runlogger button.h-log')), 'no log before the gun');
+  await t.page.click('.hero .session-focus-open'); await t.page.waitForTimeout(150);
+  check(/The gun is at 06:45/.test(await text(t.page, '.focus-status')) && await t.page.$eval('.focus-done', (n) => n.disabled), 'Focus says when the gun is, not that the race was skipped');
+  noErrors(t, 'before the gun');
+  await t.ctx.close();
+  /* the evening asks for what was not ticked; the gym's ring */
+  t = await open('2026-12-15', '21:10', { ...ZONES, 'done-2026-12-15': {} });
+  check(/^Not ticked/.test(await text(t.page, '.nn-undone')) && /TOMORROW/.test(await text(t.page, '.nn-tmrw')), 'from nine the day names what is not ticked: ' + await text(t.page, '.nn-undone'));
+  await t.ctx.close();
+  t = await open('2026-12-16', '19:35', ZONES);
+  await t.page.click('.tl-card:has-text("Push") .session-focus-open'); await t.page.waitForTimeout(150);
+  const ring = () => t.page.evaluate(() => ({ lifts: new Set([...document.querySelectorAll('.gr-s')].map((n) => n.dataset.lift)).size, on: new Set([...document.querySelectorAll('.gr-s.on')].map((n) => n.dataset.lift)).size, at: document.querySelector('.gr-s.at').dataset.lift, working: document.querySelector('.session-focus').classList.contains('focus-working') }));
+  const g0 = await ring();
+  await t.page.fill('#focus-kg', '50'); await t.page.click('.focus-go'); await t.page.waitForTimeout(150);
+  const g1 = await ring();
+  check(g0.working && g0.on === 0 && g0.at === '0' && g1.on === 1 && g1.at === '1' && g0.lifts > 2, 'today’s session opens on its first lift, and its ring is laid lift by lift: ' + JSON.stringify([g0, g1]));
+  noErrors(t, 'gym ring');
+  await t.ctx.close();
+}
+
 async function offline() {
   console.log('· offline reload');
   const t = await open('2026-10-04', '09:00', {});
@@ -2598,7 +2687,7 @@ async function offline() {
   try {
     /* --only=name[,name] runs just those (a quicker loop while working on one) */
     const only = (process.argv.find((x) => x.startsWith('--only=')) || '').slice(7).split(',').filter(Boolean);
-    for (const run of [missedRun, moves, restingHr, trendsAndBackup, marathonPace, weekShape, cinema, layouts, coherence, vigil, batchOne, batchTwo, repsReadback, mpBlockImport, racePacing, maxAndRecent, raceLoop, flows, judged, strength, moments, fuel, strava, update, weekWindow, sweep, offline]) if (!only.length || only.includes(run.name)) await run();
+    for (const run of [specialists, missedRun, moves, restingHr, trendsAndBackup, marathonPace, weekShape, cinema, layouts, coherence, vigil, batchOne, batchTwo, repsReadback, mpBlockImport, racePacing, maxAndRecent, raceLoop, flows, judged, strength, moments, fuel, strava, update, weekWindow, sweep, offline]) if (!only.length || only.includes(run.name)) await run();
   } catch (e) { fails++; console.error(e); }
   await browser.close(); server.close();
   console.log('\n' + passes + ' passed, ' + fails + ' failed · Chromium mobile viewport, not a physical iPhone');

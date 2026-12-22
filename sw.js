@@ -5,7 +5,7 @@
    ========================================================================== */
 'use strict';
 
-const CACHE_VERSION = 'week-os-v6.1';
+const CACHE_VERSION = 'week-os-v6.2';
 const ASSETS = [
   './',
   './index.html',

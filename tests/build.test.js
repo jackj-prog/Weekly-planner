@@ -1398,7 +1398,7 @@ section('palette contrast (WCAG AA)');
     ['--text', '--t2', '--t3', '--accent'].forEach((f) => { const r = Math.min(...card.map((b) => ratio(set[f], b)));
       ok(r >= AA, f + ' on --card-base’s lightest stop is ' + r.toFixed(2) + ':1 (needs ' + AA + ')'); });
     const rules = (sel) => css.split('}').filter((r) => r.split('{')[0].split(',').some((x) => x.replace(/\/\*[^]*?\*\//g, '').trim() === sel)).map((r) => r.split('{')[1] || '').join(';');
-    ['.ref-fold[open]', '.ref-fold', '.journey-days button', '.journey-landscape', '.wall', '.week-hours', '.kl-page', '.ref-card'].forEach((sel) =>
+    ['.ref-fold[open]', '.ref-fold', '.journey-landscape', '.week-hours', '.kl-page', '.ref-card'].forEach((sel) =>
       ok(!/--hero-base/.test(rules(sel)), sel + ' carries small print, so it does not sit on --hero-base'));
   }
 
@@ -1550,8 +1550,8 @@ section('palette contrast (WCAG AA)');
       'the shoe plates read every shoe from the plan and name none in code');
     /* v4.86: the Plan page's week explorer, the pace spectrum and the week
        in hours all read their numbers from the plan. */
-    ok(/jd-'\+kind/.test(appSrc) && /\.journey-days button\.jd-long/.test(css) && /\.journey-days button\.jd-hard/.test(css),
-      'the journey\u2019s week explorer lights each day by its run class');
+    ok(/function naveHTML/.test(appSrc) && /\.nv-p\.long \{ fill: var\(--glass-long\)/.test(css) && /\.nv-p\.hard \{ fill: var\(--glass-hard\)/.test(css),
+      'the block\u2019s windows glaze each run by its class');
     const specFn = appSrc.slice(appSrc.indexOf('function paceSpectrumHTML'), appSrc.indexOf('function buildEasyBandSection'));
     ok(/PLAN\.race\.goalPace/.test(specFn) && /PLAN\.race\.fallbackPace/.test(specFn) && /DB\.easyBand/.test(specFn) && /PLAN\.tempoPaceNote/.test(specFn) && !/\b5:20\b|\b4:44\b|\b4:58\b|\b4:25\b/.test(specFn),
       'the pace spectrum reads every pace from the plan and hard-codes none');
@@ -1566,7 +1566,7 @@ section('palette contrast (WCAG AA)');
     /* v4.87 fixes */
     ok(/function runDayLabel/.test(appSrc) && /: runDayLabel\(iso\)\) \+ '<\/span><\/span>'/.test(appSrc) && /TOMORROW’S RUN/.test(appSrc) && /YESTERDAY’S RUN/.test(appSrc),
       'the run card names its own day instead of calling every run today\u2019s');
-    ok(/\(iso > today \|\| unresolved\) && !isDone \? ''/.test(appSrc) && /iso > todayISO\(\) && !isDone \|\| opts\.slim \? '' : '<button class="tick/.test(appSrc), 'a future session cannot be ticked, though a ticked one can be undone');
+    ok(/\(iso > today \|\| unresolved \|\| \(isRace && iso === today && nm < r\.startMin\)\) && !isDone \? ''/.test(appSrc) && /iso > todayISO\(\) && !isDone \|\| opts\.slim \? '' : '<button class="tick/.test(appSrc), 'a future session cannot be ticked, though a ticked one can be undone');
     ok(appSrc.indexOf("if (isCurrent) {\n        flushSun(nMin + 1);") > appSrc.indexOf("const card = buildCard(b, done, iso, { current: isCurrent"), 'NOW is placed after the block it falls inside');
     ok(/grid-template-areas: "nav nav" "sub bb" "lbl bb"/.test(css), 'the countdown numeral has its own column in the header');
     /* v4.88: a quieter Today */
@@ -2108,7 +2108,7 @@ section('the day’s macros and totals (v5.16)');
   ok(sun.m.label === 'Long-run day' && sun.m.tierG === 8 && sun.m.carbs >= 560 && Math.abs(sun.m.share.f - 0.25) < 1e-9, 'the long run: at least 8 g/kg (' + sun.m.carbs + ' g), fat a quarter');
   const eveDay = mac('2026-10-10', 24);
   ok(eveDay.m.carbs === 420 && eveDay.m.share.f < 0.25 && eveDay.m.share.f >= 0.2, 'when the tier needs the room, fat gives way: the carb-forward Saturday holds 6 g/kg with fat at ' + Math.round(eveDay.m.share.f * 100) + '%');
-  ok(mac('2026-10-16').m.label === 'Up to two hours', 'Friday’s two hours of basketball: up to two hours');
+  ok(mac('2026-10-16').m.label === 'One to two hours', 'Friday’s two hours of basketball: one to two hours');
   ok(mac('2026-10-13').m.label === 'A short session', 'an easy run under the hour: a short session');
   const eve = mac('2026-10-10', 24), plain = mac('2026-10-10', 0);
   ok(eve.m.eve === 24 && eve.m.tierG === plain.m.tierG + 1 && plain.m.eve === null, 'the evening before a 22 km+ run carries one gram more (§6 carb-forward dinner)');

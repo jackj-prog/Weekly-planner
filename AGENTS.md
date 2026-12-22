@@ -2995,3 +2995,22 @@ window (`.hg`; each light carries `data-f`, its share of the session, and
 `sessionShapeHTML(…, { words: true })` keeps the shape's words on the card.
 `contourPlateSVG` and the run card's hatch and road are retired. The screens
 after that round were looked at by the builder, not scored again.
+
+## The gauntlet's second round — v6.2, 22 December (Claude)
+
+Four specialists (visual, use, words and type, motion) read 6.1; two fresh
+judges read the result, and their points were answered too. In code:
+`marathonGlassHTML(r, { iso, card, lit, kmSec, tall })` is the marathon's
+window (`isMarathon`, `raceSplits`); `naveHTML` / `naveCast` / `NV` draw the
+block, with a transparent range input over the wall as its one control;
+`gymRingHTML(sj, sets)` is Focus's ring (`.gr-s[data-lift]`, `.on`, `.at`).
+`skipDays(iso, days, cats)` replaces `skipRunDays` and returns what it
+skipped for `showUndoPill`; a pill with `.stays` survives a redraw.
+`nextGel` holds a gel for `GEL_HOLD` minutes, and Focus, the card and the
+road use the same constant. `blockEnd(b)` is the marathon's finish at its own
+pace; `runWindow` runs the race's glass and gels to that, not to the hours
+kept clear for it. `readDraft` / `writeDraft` / `dropDraft` hold an unsaved
+log. `CAT_VAR` is grey by design; `CAT_HUE` is for the weekly strips only.
+The styles are in the last CSS section, "v6.2". The old wall, week bars, day
+cells and their CSS are gone. Runner: `--only=specialists`. None of this has
+been checked on a physical iPhone.
