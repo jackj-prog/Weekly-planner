@@ -877,6 +877,8 @@ const PLAN = {
   strength: {
     since: '2026-10-12',
     featured: ['Bench press', 'Leg press', 'Pull-ups'],
+    /* lifts with nothing on the bar: Focus asks no weight of them until one is added (UI only) */
+    bodyweight: '^((easy )?pull-ups|chin-ups|hanging leg raises|barbell rollout|(side )?plank|dead bugs|glute bridges)',
   },
 
   /* German paused (Oct 2026, the owner's call — "for the time being").
@@ -951,7 +953,7 @@ const PLAN = {
         { upToMin: 0,   g: 4, label: 'Rest or gym only' },
         { upToMin: 60,  g: 5, label: 'A short session' },
         { upToMin: 120, g: 6, label: 'Up to two hours' },
-        {               g: 8, label: 'Long-run day' },
+        {               g: 8, label: 'Long-run day', otherwise: 'Over two hours' },
       ],
       race: { g: 10, minKm: 30, label: 'Race day' },
       eve: { g: 1, minKm: 22 },

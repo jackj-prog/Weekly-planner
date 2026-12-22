@@ -516,7 +516,7 @@
      unset, so the plan builds as written). When it lands in a band other
      than the target's, race day is re-paced by repaceRace(). */
   let raceHalfSec = null;
-  function setRaceHalf(sec) { raceHalfSec = sec > 0 ? sec : null; }
+  function setRaceHalf(sec) { const v = sec > 0 ? sec : null; if (v !== raceHalfSec) { raceHalfSec = v; built.clear(); } }
   /* The race at a pace: gun-to-line seconds at each mark, `swing` s/km
      held back to halfway and given back after. */
   function raceClock(paceSec, swing, km) {
@@ -878,7 +878,7 @@
         const own = log && b === day.run;
         if (own) ran = true;
         const km = own ? log.km : b.run.km, h = own && log.sec > 0 ? log.sec / 3600 : hours(b) * km / b.run.km;
-        items.push({ kind: 'run', title: b.title, km, min: Math.round(h * 60), race: b === day.run && runClass(b) === 'race', kcal: runKcal(km, h) });
+        items.push({ kind: 'run', title: b.title, km, min: Math.round(h * 60), race: b === day.run && runClass(b) === 'race', long: runClass(b) === 'long', kcal: runKcal(km, h) });
         return;
       }
       const m = (E.mets || []).find((x) => x.cat === b.cat && (!x.match || new RegExp(x.match, 'i').test(b.title)));
@@ -887,7 +887,7 @@
     /* a run logged on a day with no run of its own (or whose run moved away) */
     if (log && !ran) {
       const h = log.sec > 0 ? log.sec / 3600 : log.km * PLAN.pacing.easy / 60;
-      items.push({ kind: 'run', title: 'Logged run', km: log.km, min: Math.round(h * 60), kcal: runKcal(log.km, h) });
+      items.push({ kind: 'run', title: 'Logged run', km: log.km, min: Math.round(h * 60), long: !!day.run && runClass(day.run) === 'long', kcal: runKcal(log.km, h) });
     }
     const adj = (E.adjust || []).find((a) => (!a.from || day.iso >= a.from) && (!a.to || day.iso <= a.to)) || null;
     const total = base + items.reduce((n, it) => n + it.kcal, 0) + (adj ? adj.kcal : 0), r = E.round || 50;
@@ -909,6 +909,8 @@
     const mins = t.items.filter((it) => it.kind === 'run' || it.kind === 'xt').reduce((n, it) => n + (it.min || 0), 0);
     const tier = M.carbTiers.find((x) => x.upToMin == null || mins <= x.upToMin);
     let g = tier.g, label = tier.label, eve = null;
+    /* two easy hours of moved runs and basketball are not a long run (v6.0) */
+    if (tier.otherwise && !t.items.some((it) => it.long || (it.kind === 'run' && it.min >= 120))) label = tier.otherwise;
     const race = !!M.race && t.items.some((it) => it.race && it.km >= M.race.minKm);
     if (race) { g = M.race.g; label = M.race.label; }
     const topG = Math.max(...M.carbTiers.map((x) => x.g));
@@ -963,7 +965,18 @@
        run: hero run block or null
      }
      ================================================================== */
+  /* A day is asked for hundreds of times a page; it depends only on its date
+     and the race pace the half set, so it is built once and frozen (v6.0). */
+  const built = new Map();
+  let builtFor;
+  const freeze = (o) => { if (o && typeof o === 'object' && !Object.isFrozen(o)) { Object.freeze(o); Object.values(o).forEach(freeze); } return o; };
   function buildDay(iso) {
+    if (builtFor !== PLAN.germanPause) { builtFor = PLAN.germanPause; built.clear(); }
+    let d = built.get(iso);
+    if (!d) { d = freeze(makeDay(iso)); if (built.size > 1200) built.clear(); built.set(iso, d); }
+    return d;
+  }
+  function makeDay(iso) {
     const di = dayIndex(iso);
     const { block, week } = resolveBlock(iso);
 

@@ -2935,3 +2935,45 @@ and asked for the plan to be adjusted, or left if it is best left.
 - **Tests:** build +8 ("back from illness"). §15's wk 23 spot check still
   holds (its text names the fit-check).
 
+## The hour is the page — v6.0, 22 December (Claude)
+
+The owner asked for a "gauntlet loop" on visual quality and UX, to be bold,
+and not to wait for approval. Five critics, five builders in their own
+worktrees, merged here, then fresh judges. CLAUDE.md §3 has what it is; this
+is where it lives.
+
+- **Sky (`js/app.js`, "the hour is the page").** `skyModel(iso)` →
+  `skySVG` / `skyApply` draw into a persistent `#daysky`, first in `body`,
+  so the top bar can be transparent over it (`body.under-sky`,
+  `.sky-scrolled`). `paintSky(arrive, wait)` from `render()`; `skyTravel`
+  between days; `skyFrame` under a finger (the swipe's `drag`).
+  `raceDawn()` sets `--dawn-top/--dawn-foot` on the race card. Colours are
+  the `--sky-*` tokens.
+- **Vigil.** `openRace('top' | 'road', trigger)`, `vigilState()`,
+  `raceRoad()` reads race day's own block, so a re-paced day re-paces the
+  road. The wreath is drawn here only.
+- **Week.** `buildWeekWindow`, `weekLight(day, today)`; tokens `--stone*`,
+  `--glass*`, `--lead*`, `--night*`. A pane newly lit reads
+  `momentsPlayed` (`run|ISO|`).
+- **Flows.** `nowAndNext()` is shared by Now/Next and the clock;
+  `gymFocus()` is the gym half of `openSessionFocus`; `bandRecap()` folds
+  a logged run; `yesterdayLine(iso)`; `runAway` / `runAwayRow` for a run
+  skipped or moved.
+- **Focus for a run.** `sessionSegs` gives a session's panes once, for the
+  card, the band and Focus.
+- **`DB.buildDay` is memoised and frozen.** Never write to a day it
+  returns. Anything new it depends on must clear `built`.
+- **Retired:** chips, `.bb`, `wreathHTML`, the sundial, `weekLightHTML`,
+  `mottoFor` (`PLAN.hours.mottos` is unused), the week tally.
+- **Tests.** New runners `vigil`, `flows`, `weekWindow`; `cinema` needs
+  about four minutes on a busy machine.
+
+- **After the second judging.** `leadGym` / `buildGymDay` (the gym day's
+  card); `renderHolding(id)` keeps an acted-on row in place, `backToRun()`
+  returns from the log form; `focusMark` / `refocus` in `render()` give a
+  keyboard its button back; `swipePeak` and `swipeT` decide a page turn;
+  `vigilState().run/skipped` is the one source for whether the race was run.
+  The banked moment's curtain clones `#daysky` and carries `under-sky`, so
+  the held page does not jump. Runner: `--only=judged`. The UX judge's
+  report was answered; the visual judge never ran (it waited on a
+  permission), so the last look at the screens was the builder's own.

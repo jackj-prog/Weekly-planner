@@ -7,6 +7,7 @@
   <meta name="description" content="One block. One race. What am I doing right now, today, and this week.">
   <meta name="theme-color" content="#000000">
   <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Week OS">
   <link rel="manifest" href="manifest.webmanifest">
@@ -27,14 +28,15 @@
 
   <header class="topbar" id="topbar">
     <div class="topbar-brand">WEEK<span>OS</span></div>
-    <button class="topbar-week" id="hdr-week" aria-label="Current week"></button>
-    <div class="topbar-count" id="hdr-count" aria-label="Race countdown"></div>
+    <button class="topbar-week" id="hdr-week"></button>
+    <button class="topbar-count" id="hdr-count" aria-haspopup="dialog" aria-label="Race countdown"></button>
   </header>
 
   <main id="view" class="view"></main>
 
   <div class="sheet-backdrop hidden" id="sheet-backdrop">
     <div class="sheet" role="menu">
+      <button data-nav="race" class="sheet-item" aria-haspopup="dialog">The race — countdown and road</button>
       <button data-nav="plan" class="sheet-item">Your training journey</button>
       <button data-nav="kal" class="sheet-item">The Kalendar — the month</button>
       <button data-nav="ref" class="sheet-item">Reference — paces · shoes · rules</button>

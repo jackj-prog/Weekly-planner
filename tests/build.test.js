@@ -1384,6 +1384,24 @@ section('palette contrast (WCAG AA)');
     });
   });
 
+  /* A lit card is not one ground but a gradient, and its small print sits on
+     the lightest corner too (v6.0): --hero-base's is too light for --t3 and
+     --accent, so the cards that carry labels in those take --card-base. */
+  {
+    const set = themes[0][1], mix = (a, b, p) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * p + parseInt(b.slice(i, i + 2), 16) * (1 - p)).toString(16).padStart(2, '0')).join('');
+    const stops = (name) => { const src = (rootSrc.match(new RegExp(name + ':\\s*linear-gradient\\((.*)\\);')) || [])[1] || '';
+      return (src.match(/color-mix\([^%]*%, #[0-9a-f]{3}\)|var\(--[a-z-]+\) \d+%/g) || []).map((x) => {
+        const m = x.match(/var\((--[a-z-]+)\) (\d+)%, #([0-9a-f])/);
+        return m ? mix(set[m[1]], '#' + m[3].repeat(6), m[2] / 100) : set[x.match(/--[a-z-]+/)[0]]; }); };
+    const card = stops('--card-base');
+    ok(card.length === 3, '--card-base parsed as three stops: ' + card.join(' '));
+    ['--text', '--t2', '--t3', '--accent'].forEach((f) => { const r = Math.min(...card.map((b) => ratio(set[f], b)));
+      ok(r >= AA, f + ' on --card-base’s lightest stop is ' + r.toFixed(2) + ':1 (needs ' + AA + ')'); });
+    const rules = (sel) => css.split('}').filter((r) => r.split('{')[0].split(',').some((x) => x.replace(/\/\*[^]*?\*\//g, '').trim() === sel)).map((r) => r.split('{')[1] || '').join(';');
+    ['.ref-fold[open]', '.ref-fold', '.journey-days button', '.journey-landscape', '.wall', '.week-hours', '.kl-page', '.ref-card'].forEach((sel) =>
+      ok(!/--hero-base/.test(rules(sel)), sel + ' carries small print, so it does not sit on --hero-base'));
+  }
+
   /* The PWA's own chrome lives OUTSIDE the stylesheet — the status bar comes
      from index.html's theme-color and the launch splash from the manifest's
      background_color. Both had been stale across two repaints, so the app was
@@ -1474,10 +1492,10 @@ section('palette contrast (WCAG AA)');
     let rising = true;
     for (let m = rt.dawn - 30; m < rt.rise + 60; m += 5) if (DB.lightLevel(rt, m + 5) < DB.lightLevel(rt, m)) rising = false;
     ok(rising && DB.lightLevel(rt, 0) === 0 && DB.lightLevel(rt, 720) === 1, 'the light level rises steadily through the dawn');
-    ok(/runSkyHTML\(iso, r, skyKind\(r\)/.test(appSrc) && /rd\.run \? runSkyHTML\(PLAN\.race\.date/.test(appSrc),
-      'the run card and the race card both carry the run against its sky');
+    ok(/runSkyLineHTML\(iso, r\)/.test(appSrc) && /function skyRunHTML/.test(appSrc) && /rd\.run \? runSkyHTML\(PLAN\.race\.date/.test(appSrc),
+      'the page’s sky, the run card’s sentence and the race card carry the run against its sky');
     ok(/<figcaption class="rs-line">/.test(appSrc) && /<svg viewBox="0 0 ' \+ RS_W \+ ' ' \+ H \+ '" aria-hidden="true">/.test(appSrc), 'the sky ribbon is a picture; its meaning is plain text');
-    ok(/skyGlyph\(day\.iso, nMin\)/.test(appSrc) && /skyKey\(day\.iso, nMin\)/.test(appSrc) && /skyKey\(iso, n\)/.test(appSrc),
+    ok(/refreshSky\(iso, n\)/.test(appSrc) && /skyKey\(day\.iso, nMin\)/.test(appSrc) && /skyKey\(iso, n\)/.test(appSrc),
       'the Now card shows the sky and redraws when the light changes');
     ok(/moonSVG\([^)]*DB\.moonPhase\(today\)/.test(tcFn), 'the launch card carries tonight’s real moon');
     const shootAt = css.indexOf('.sk-shoot { animation');
@@ -1497,19 +1515,19 @@ section('palette contrast (WCAG AA)');
     /* The uniqueness pass (v4.78). */
     ok(/flushSun\(b\.startMin\)/.test(appSrc) && /function sunRowHTML/.test(appSrc) && /function paintSpine/.test(appSrc),
       'the timeline keeps sunrise and sunset in order among its rows, and paints its spine in the light');
-    ok(/class="d-moon"/.test(appSrc), 'the Week calendar keeps the moon beside each date');
+    ok(/moonSVG\(cx, my, 6\.4, DB\.moonPhase\(L\.iso\), 'ww-moon'\)/.test(appSrc), 'the Week keeps each night\u2019s moon, in that day\u2019s light');
     ok(/class="chap"/.test(appSrc) && /ref-book/.test(appSrc) && /counter\(rule, upper-roman\)/.test(css), 'Reference is a book: contents, numbered chapters, rules in numerals');
     ok(/class="focus-ex-num" aria-hidden="true">' \+ roman\(i \+ 1\)/.test(appSrc), 'gym focus carries each exercise\u2019s numeral, decorative');
     ok(/function zoneScaleHTML/.test(appSrc) && /zoneScaleHTML\(zones, hist\.length/.test(appSrc), 'Reference draws the zones as a staircase');
     ok(/class="odo-gauge" role="img" aria-label=/.test(appSrc) && /od-seg' \+ \(o\.done/.test(appSrc), 'the Pro 4 odometer is a dial with a text alternative');
     ok(/function recalRulerHTML/.test(appSrc) && /PLAN\.recalibrationAnchors \|\| \[\]\)\.map\(\(a\) =>/.test(appSrc), 'the tune-up ruler is drawn from the plan\u2019s own anchors, not restated');
-    ok(!/wkp-tally/.test(appSrc) && !/wkp-track/.test(appSrc) && /' miss' : ''\) \+ '" data-date="/.test(appSrc), 'the week\u2019s distance is one figure: the tally\u2019s states moved onto its bars (v4.89)');
-    ok(appSrc.indexOf("view.appendChild(days);\n    view.appendChild(profile);") > 0, 'the Week\u2019s days come before its figures');
+    ok(!/wkp-tally/.test(appSrc) && !/wkp-track/.test(appSrc) && !/week-profile|weekLightHTML/.test(appSrc) && /class="ww-day ' \+ L\.kind \+ ' ' \+ L\.state/.test(appSrc), 'the week\u2019s distance is one figure: every run and its state in one window');
+    ok(appSrc.indexOf('view.appendChild(buildWeekWindow(') > 0 && appSrc.indexOf('view.appendChild(buildWeekWindow(') < appSrc.indexOf('view.appendChild(days);'), 'the Week\u2019s days follow straight after its window');
     ok(/ef-fit/.test(appSrc) && /sxy \/ sxx/.test(appSrc), 'the efficiency chart draws its least-squares fit');
     ok(/function paceLadderHTML/.test(appSrc) && /paceLadderHTML\(bands, live\)/.test(appSrc), 'the easy bands are drawn as a ladder from PLAN.easyBands');
     ok(/ref-note no-init">Offline-first/.test(appSrc), 'the App chapter\u2019s readout carries no illuminated initial');
     ok(/\.ref-fold:not\(\.ref-fold \+ \.ref-fold\)/.test(css) && /\.ref-fold:last-of-type/.test(css), 'Reference\u2019s chapters are bound as one volume');
-    ok(/' k-' \+ \(rc === 'quality' \|\| rc === 'race' \? 'hard'/.test(appSrc) && /\.wk-day\.k-hard/.test(css) && /\.wk-day\.no-run/.test(css),
+    ok(/ k-' \+ \(rc === 'quality' \|\| rc === 'race' \? 'hard'/.test(appSrc) && /\.wk-day\.k-hard/.test(css) && /\.wk-day\.no-run/.test(css),
       'the Week\u2019s day cards are lit by their run class, red only on the hard day');
     /* Emblems (v4.84): every activity category has its emblem, and every
        emblem the mapping can name is drawn. */
@@ -1604,9 +1622,8 @@ section('palette contrast (WCAG AA)');
     ok(/let mAt = ma\.transit/.test(appSrc) && /pt\(mAt, RN\)/.test(appSrc) && /dw-moonarc/.test(appSrc), 'the dial puts the moon at its highest, with its arc from rise to set');
     ok(/Math\.abs\(d\) < 50\) mAt =/.test(appSrc), 'the dial never draws the moon on top of a sun mark');
     ok(/if \(total && got === total\) \{[^}]*dw-gloria|if \(total && got === total\) \{\s*let rays/.test(appSrc), 'the gloria is earned: only a finished day has one');
-    ok(/view\.appendChild\(el\(weekLightHTML\(week7, day0\.week\)\)\)/.test(appSrc) && /<figure class="weeklight" role="img" aria-label=/.test(appSrc),
-      'the Week view carries the light of the week, with a spoken summary');
-    ok(/#view \.weeklight[',]/.test(appSrc) && /\.weeklight:not\(\.in\)/.test(css), 'the week figure waits to be scrolled to before it pours in');
+    ok(/<figure class="wk-window' \+ \(glaze\.size \? ' glazing' : ''\) \+ '" role="group" aria-label=/.test(appSrc), 'the Week\u2019s window has a spoken summary');
+    ok(/runsGlazed\.has\(iso\)/.test(appSrc) && /momentsPlayed\.has\('run\|' \+ iso/.test(appSrc), 'glass lights once: after that only a run banked since');
     ok(!/Per aspera|Festina lente|Plus ultra|Nulla dies/.test(appSrc), 'no Latin lives in app.js (§2: rendering code carries no content)');
     ok(/--serif:/.test(rootSrc) && !/@font-face[^}]*Baskerville/.test(css), 'the serif is a system stack, no new font download');
 
@@ -1848,6 +1865,15 @@ section('marathon-pace check (§10)');
  ok(s3 && s3.kind === 'reps' && s3.reps === 2 && s3.repKm === 5, '2×5 @ MP reads as reps');
  const s4 = DB.mpShape('Long 18 — mid 6–8 @ MP (Pro 4 sharpener)', 18);
  ok(s4 && s4.kind === 'block' && s4.lo === 6 && s4.hi === 8, 'mid 6–8 is a block with no fixed start');
+ /* every marathon-pace session in the block has a shape the glass and Focus
+    can draw, whatever class its title reads as (v6.0: the dress rehearsal
+    is a quality run by its class and was briefed as an easy one) */
+ let mpSeen = 0;
+ for (let i = 0; i < 210; i++) { const d = DB.addDays(PLAN.blocks[0].start, i), r = DB.buildDay(d).run;
+   if (!r || !DB.isMpSession(r.title)) continue;
+   mpSeen++; const sh = DB.mpShape(r.title, r.run.km), rep = DB.repSpec(r.title);
+   ok(!!(sh || rep), d + ' ' + r.title + ' has a shape to draw'); }
+ ok(mpSeen >= 10, 'the marathon-pace sessions were found: ' + mpSeen);
  ok(DB.mpShape('Long 22 easy', 22) === null && DB.mpShape('Quality run — 5×3 min @ MP', 6) === null, 'no shape for easy runs or minute reps');
  // The MP prescription is data, and only titles with an MP segment carry it.
  for (let w = 14; w <= 29; w++) {
