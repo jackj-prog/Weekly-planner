@@ -1396,7 +1396,7 @@ input, select, textarea, .xw-in, .recal-in, .data-box { font-size: 16px; }
 .ref-fold > .ref { margin: 0; padding: 16px; }
 .ref-fold .ref-card { margin-top: 0; }
 .nn-current { align-items: flex-start; }
-.nownext .nn-next { align-items: flex-start; }
+.nownext .nn-next { align-items: baseline; }
 .day-label { display: flex; align-items: baseline; gap: 8px; margin: 8px 0 0; color: var(--t2); font: 400 12px/1.5 var(--body); }
 .day-label > span { font: 400 11px var(--mono); color: var(--t3); flex-shrink: 0; }
 
@@ -1850,29 +1850,6 @@ input, select, textarea, .xw-in, .recal-in, .data-box { font-size: 16px; }
 /* -- the run card's texture, by class of run -- */
 .hero .h-art { position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: inherit; overflow: hidden; }
 .hero.has-recap .h-art, .hero.race .h-art { display: none; }
-/* hard: speed lines streaking out of the red light */
-.hero.cls-quality .h-art {
-  background: repeating-linear-gradient(118deg, transparent 0 15px, color-mix(in srgb, var(--accent) 26%, transparent) 15px 16.5px);
-  -webkit-mask-image: radial-gradient(130% 95% at 100% 0%, #000 0%, transparent 62%);
-  mask-image: radial-gradient(130% 95% at 100% 0%, #000 0%, transparent 62%);
-}
-/* long: the long road — a floor grid running away to a horizon */
-.hero.cls-long .h-art::before {
-  content: ''; position: absolute; left: -60%; right: -60%; top: 150px; height: 300px;
-  background:
-    repeating-linear-gradient(90deg, var(--glow-white) 0 1px, transparent 1px 36px),
-    repeating-linear-gradient(0deg, var(--glow-white) 0 1px, transparent 1px 28px);
-  transform: perspective(260px) rotateX(58deg); transform-origin: 50% 100%;
-  -webkit-mask-image: linear-gradient(to top, transparent 0%, #000 35%, #000 55%, transparent 96%);
-  mask-image: linear-gradient(to top, transparent 0%, #000 35%, #000 55%, transparent 96%);
-}
-/* easy and recovery: contour rings, a map of ground covered */
-.hero.cls-easy .h-art, .hero.cls-recovery .h-art {
-  background: repeating-radial-gradient(circle at 90% 8%, transparent 0 15px, var(--glow-white-soft) 15px 16px);
-  -webkit-mask-image: radial-gradient(95% 75% at 90% 8%, #000, transparent 72%);
-  mask-image: radial-gradient(95% 75% at 90% 8%, #000, transparent 72%);
-}
-
 @media (prefers-reduced-motion: no-preference) {
   /* the wheel's sessions draw round the dial on arrival, the sky twinkles in */
   @keyframes dw-in { from { opacity: 0; } }
@@ -2651,7 +2628,7 @@ input, select, textarea, .xw-in, .recal-in, .data-box { font-size: 16px; }
 /* ================= THE FIRMAMENT OF THE BLOCK (v4.92) ============== */
 /* One section for the night sky on the Plan page: an astronomical plate.
    Light only from the one red and white; the ground is near-black. */
-.sky { margin: 16px -6px 6px; }
+.sky { margin: 16px -4px 6px; }
 .sky svg { display: block; width: 100%; height: auto; border-radius: 14px; }
 .sk-z0 { stop-color: var(--chrome-bg); }
 .sk-z1 { stop-color: color-mix(in srgb, var(--text) 3%, var(--chrome-bg)); }
@@ -3465,19 +3442,6 @@ input, select, textarea, .xw-in, .recal-in, .data-box { font-size: 16px; }
 .chip.build { color: var(--phase-build); }
 .chip.taper { color: var(--phase-taper); }
 .chip.mut { color: var(--t2); }
-/* P4 · easy and recovery days: an engraved survey plate in place of the
-   evenly spaced rings, its summit in the open ground right of the distance,
-   fading before the text (contourPlateSVG) */
-.hero.cls-easy .h-art, .hero.cls-recovery .h-art {
-  background: none; color: var(--text);
-  -webkit-mask-image: radial-gradient(105% 58% at 80% 30%, black 30%, transparent 78%);
-  mask-image: radial-gradient(105% 58% at 80% 30%, black 30%, transparent 78%);
-}
-.h-plate { position: absolute; right: -70px; top: 70px; width: 470px; height: 470px; }
-.h-plate .pc { fill: none; stroke: currentColor; stroke-opacity: .085; stroke-width: .8; }
-.h-plate .pc.ix { stroke-opacity: .17; stroke-width: 1.3; }
-.h-plate .pt { fill: none; stroke: currentColor; stroke-opacity: .3; stroke-width: 1; }
-.h-plate .pt-c { fill: currentColor; fill-opacity: .35; }
 /* P5 · the morning's resting-HR pill sits under the run's ruled line */
 .hero > .h-meta + .h-rhr { margin-top: 14px; }
 
@@ -4694,7 +4658,7 @@ button.topbar-count { min-height: 44px; min-width: 44px; padding: 0; color: inhe
 /* a day whose work is the gym */
 .gymday + .resthero > .rest-kicker > h2 { font-size: 20px; }
 .hero.gymday { overflow: hidden; padding: 20px; }
-.gd-oak { position: absolute; top: -54px; right: -132px; width: 330px; opacity: .42; pointer-events: none; -webkit-mask-image: radial-gradient(circle at 49% 47%, black 30%, transparent 47%); mask-image: radial-gradient(circle at 49% 47%, black 30%, transparent 47%); }
+.gd-oak { position: absolute; top: -118px; right: -180px; width: 330px; opacity: .42; pointer-events: none; -webkit-mask-image: radial-gradient(circle at 49% 47%, black 30%, transparent 47%); mask-image: radial-gradient(circle at 49% 47%, black 30%, transparent 47%); }
 .gd-oak .rg-svg { border: 0; background: none; border-radius: 0; }
 .gd-oak :is(.rg-lead, .rg-dot, .rg-cl, .rg-cl2, .rg-insc, .rg-mon, .rg-tick, .rg-core, .rg-shadow) { display: none; }
 .hero.gymday > :not(.gd-oak) { position: relative; }
@@ -4716,3 +4680,70 @@ button.topbar-count { min-height: 44px; min-width: 44px; padding: 0; color: inhe
   .gd-lifts li > small { grid-area: 2 / 1; }
   .gd-lifts li > b { grid-area: 1 / 2 / 3; align-self: center; }
 }
+
+/* ---- v6.1: the visual judge ---- */
+.sf { font: 400 .86em var(--mono); letter-spacing: -.02em; }
+.ds-over { fill: var(--text); stroke: var(--sky-day-low); stroke-width: 3; paint-order: stroke; }
+/* Focus: the three figures are one line of type, as they are on Today */
+.focus-facts strong, .focus-facts .gov strong, .focus-facts .focus-shoe strong { font: 400 17px/24px var(--body); letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.focus-facts .h-shoe-e { display: inline-block; width: 16px; height: 16px; margin: 0 6px 0 0; vertical-align: -2px; }
+/* a day with no run: one left edge, one gap under the heading */
+.resthero > .rest-kicker { padding-bottom: 12px; }
+.resthero + .runlogger > .h-log:not(.form) { padding-inline: 4px; }
+.resthero + .runlogger { margin-top: 0; }
+/* the timeline's roundels stand off the glass */
+.tl { margin-left: 6px; }
+/* what is still to come is quiet, not lost */
+.d-emb { opacity: .62; }
+.wk-day.k-hard .d-emb:not(.on) { opacity: .85; }
+/* the plan's figures: one title face */
+.journey-chart-label > b { font: 800 18px/1.2 var(--display); letter-spacing: -.02em; word-spacing: .07em; }
+/* the contents: each leader ends in what is true today */
+.ref-book .ch-v { flex: none; margin-left: -6px; font: 400 13px var(--mono); letter-spacing: -.03em; color: var(--t2); white-space: nowrap; }
+.ref-book .ref-fold[open] > summary .ch-v { display: none; }
+@media (max-width: 340px) { .ref-book .ch-v { font-size: 11px; } }
+/* the log form */
+.ref-book .ref-fold > summary { gap: 10px; }
+.ref-book .ch-v { margin-left: 0; }
+.ref-book .ref-fold > summary .chap { flex-basis: 42px; }
+.sky .fig-cap { padding-inline: 4px; }
+@media (max-width: 340px) { .gd-oak { top: -96px; right: -150px; width: 270px; } }
+/* The run card is the window (v6.1): the distance, and beside it one light a
+   kilometre, or the session's own shape, dark until it is run */
+.hero .h-row.glazed { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 16px; align-items: end; margin-top: 8px; }
+.h-row.glazed > .h-session { grid-column: 1 / -1; }
+.hg { display: block; justify-self: end; width: 100%; max-width: 226px; border-bottom: 1px solid color-mix(in srgb, var(--text) 34%, transparent); }
+.hg .bg-pane { opacity: .34; transition: opacity .9s var(--ease-soft); }
+.hg :is(.hard, .mp) .bg-pane { opacity: .52; }
+.hg.lit .bg-pane, .hg .bg-l.on .bg-pane { opacity: 1; }
+.hg .bg-l > [fill$='s)'] { opacity: .35; }
+.hg.lit .bg-l > [fill$='s)'], .hg .bg-l.on > [fill$='s)'] { opacity: 1; }
+.hg .bg-arch { fill: color-mix(in srgb, var(--chrome-bg) 72%, var(--hero-bg)); }
+.hero.has-recap .hg { display: none; }
+.sess-shape.words { margin: 14px 0 0; font: 400 13px/1.45 var(--body); color: var(--t2); }
+/* a category's own colour is said quietly: the day has one loud colour */
+.tl-card .tick.on { background: color-mix(in srgb, var(--cat, var(--cat-run)) 14%, var(--paper)); color: color-mix(in srgb, var(--cat, var(--cat-run)) 80%, var(--text)); box-shadow: none; }
+.tl .vn-flower, .d-emb, .tl-card.done .c-emb:not(.race) { filter: saturate(.55); }
+.lf-group h3 > span { color: var(--t2); }
+/* the race keeps its red for the morning it is run: until then, an ember */
+.race-card { background: var(--grain), radial-gradient(130% 62% at 50% 112%, var(--accent-fill), color-mix(in srgb, var(--accent-fill) 34%, transparent) 46%, transparent 76%), var(--chrome-bg);
+  border: 1px solid color-mix(in srgb, var(--accent-fill) 44%, var(--line)); }
+/* the log form is a ledger: a line a figure, no boxes in boxes */
+.hero .h-log.form, .runlogger .h-log.form { padding: 6px 0 0; border: 0; border-radius: 0; background: none; }
+.log-control { border: 0; border-radius: 0; background: none; }
+.log-control button { background: none; color: var(--t2); }
+.log-control input { font: 400 21px var(--body); font-variant-numeric: tabular-nums; }
+.log-control small { min-width: 30px; }
+.log-field { position: relative; margin: 0; padding: 6px 0; border-bottom: 1px solid var(--line); gap: 0; }
+.log-field:focus-within { border-bottom-color: var(--text); }
+.log-field select { appearance: none; -webkit-appearance: none; border: 0; border-radius: 0; background: none; padding: 10px 26px 10px 0; }
+.log-field:has(> select)::after { content: ''; position: absolute; right: 8px; bottom: 26px; width: 7px; height: 7px; border: solid var(--t2); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); pointer-events: none; }
+@media (min-width: 341px) {
+  .h-log.form .log-field { grid-template-columns: 118px minmax(0, 1fr); align-items: center; }
+  .log-field:has(> select)::after { bottom: 29px; }
+  .log-field select { text-align: right; text-align-last: right; }
+}
+@media (max-width: 340px) { .ref-book .ref-fold > summary h2::after { display: none; } }
+.log-control small { flex: none; }
+.hero.red-letter .h-art { -webkit-mask-image: radial-gradient(130% 95% at 100% 0%, black 0%, transparent 62%); mask-image: radial-gradient(130% 95% at 100% 0%, black 0%, transparent 62%); }
+.hg .bg-oc { display: none; }

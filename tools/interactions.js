@@ -500,7 +500,7 @@ async function cinema() {
   await t.ctx.close();
   t = await open('2026-10-01', '12:00', SEED, 'ref');
   const contents = await t.page.$$eval('.ref-book > .ref-fold > summary', (ns) => ns.map((n) => n.textContent.replace(/\s+/g, '')));
-  check(contents.length === (await t.page.$$('.ref-fold')).length && contents.length >= 10 && /^IPaces\+$/.test(contents[0]) && /^XII/.test(contents[11] || ''),
+  check(contents.length === (await t.page.$$('.ref-fold')).length && contents.length >= 10 && /^IPacesrace4:44\+$/.test(contents[0]) && /^XII/.test(contents[11] || ''),
     'Reference opens on a contents page, one numbered entry per chapter: ' + contents[0]);
   check(!(await t.page.$('.ref-index')) && /^Contents$/.test(await text(t.page, '.ref-book > .rc-h')), 'one list of chapters, headed Contents — no second copy above it');
   await t.page.click('#ref-fuel > summary');
@@ -635,12 +635,12 @@ async function cinema() {
   await t.ctx.close();
   // v4.90: the session's shape, the shoe's tier, the prescribed heart rate
   t = await open('2026-09-30', '16:00', SEED);
-  check((await t.page.$$('.hero .sess-shape.q .ss-seg.hard')).length === 5 && (await t.page.$$('.hero .sess-shape.q .ss-jog')).length === 4 &&
-    /^10′ easy · 5 × 3′ Z4, jog between · easy to 6\skm$/.test(await text(t.page, '.hero .sess-shape figcaption')), 'a quality run shows its shape: warm-up, five reps, jogs between, the rest easy');
+  check((await t.page.$$('.hero .hg .bg-l.hard')).length % 5 === 0 && !!(await t.page.$('.hero .hg .bg-l.hard')) && (await t.page.$$('.hero .hg .bg-pier')).length === 4 &&
+    /^10′ easy · 5 × 3′ Z4, jog between · easy to 6\skm$/.test(await text(t.page, '.hero .sess-shape.words')), 'a quality run shows its shape: warm-up, five reps, jogs between, the rest easy');
   check(!!(await t.page.$('.hero .h-shoe.t-quality .h-shoe-e svg')), 'the shoe wears its tier on the run card');
   await t.ctx.close();
   t = await open('2026-10-11', '07:00', SEED);
-  check(!!(await t.page.$('.hero .sess-shape.l .ss-seg.mp')) && !(await t.page.$('.hero .sess-shape figcaption')), 'an MP long run shows its kilometres, its words left to the MP line');
+  check((await t.page.$$('.hero .hg .bg-l.mp')).length > 0 && (await t.page.$$('.hero .hg .bg-l.long')).length > 0 && !(await t.page.$('.hero .sess-shape')), 'an MP long run shows its kilometres, its words left to the MP line');
   await t.page.click('.hero .session-focus-open');
   check(/km 1–18 easy · km 19–24 at MP 5:20/.test(await text(t.page, '.session-focus .fw figcaption')) && (await t.page.$$('.fw .fw-pane.mp')).length === 6 &&
     /^MARATHON PACE5:20\/kmZ3/.test(await text(t.page, '.focus-facts > .gov')) && /^EASY.*Z2/.test(await text(t.page, '.focus-facts > .f-easy')),
@@ -649,7 +649,7 @@ async function cinema() {
   await t.ctx.close();
   // v6.0: the dress rehearsal is hard by class and still a run that ends at marathon pace
   t = await open('2026-12-27', '07:30', Object.assign({}, SEED, { recal: '1:37:30' }));
-  check((await t.page.$$('.hero .sess-shape.l .ss-seg.mp')).length === 2, 'the rehearsal\u2019s card has its glass: easy, the uncertain kilometres, marathon pace');
+  check((await t.page.$$('.hero .hg .bg-l.mp.soft')).length > 0 && (await t.page.$$('.hero .hg .bg-l.mp:not(.soft)')).length > 0 && (await t.page.$$('.hero .hg .bg-l.long')).length > 0, 'the rehearsal\u2019s card has its glass: easy, the uncertain kilometres, marathon pace');
   await t.page.click('.hero .session-focus-open');
   check(/^MARATHON PACE4:55–4:58\/km/.test(await text(t.page, '.focus-facts > .gov')) && /^EASY6:04–6:29/.test(await text(t.page, '.focus-facts > .f-easy')) && /from km 11–13 at MP 4:55–4:58/.test(await text(t.page, '.fw figcaption')),
     'and Focus briefs it at the pace the half set, not the easy pace: ' + await text(t.page, '.focus-facts'));
@@ -1033,12 +1033,12 @@ async function cinema() {
   await t.ctx.close();
   // v5.1: the session as a stained-glass window — dark before, lit when done
   t = await open('2026-10-21', '17:50', SEED);
-  check(!!(await t.page.$('.hero .sess-shape svg.sg')) && !(await t.page.$('.hero .sess-shape svg.sg.lit')) && (await t.page.$$('.hero .sg .sg-pane')).length >= 20,
+  check(!!(await t.page.$('.hero .hg')) && !(await t.page.$('.hero .hg.lit')) && (await t.page.$$('.hero .hg .bg-l')).length >= 12,
     'before the run the window is glazed but dark');
   await t.page.click('.hero button.h-tick');
-  check(!!(await t.page.$('.hero .sess-shape svg.sg.lit.lighting')), 'ticking the run done floods the window with light');
+  check(!!(await t.page.$('.hero .hg.lit.lighting')), 'ticking the run done floods the window with light');
   await t.page.click('.tl-card:has-text("Read") .tick').catch(() => {});
-  check(!(await t.page.$('#view .hero .sg.lighting')), 'the light floods in once, not on the next re-render');
+  check(!(await t.page.$('#view .hero .hg.lighting')), 'the light floods in once, not on the next re-render');
   noErrors(t, 'stained glass');
   await t.ctx.close();
   t = await open('2026-09-30', '20:00', Object.assign({}, SEED, { 'runlog-2026-09-30': { sec: 2700, hr: 150, km: 7 } }));
@@ -1112,7 +1112,7 @@ async function cinema() {
   // v5.0.4: the journey opens on facts, not a sentiment
   t = await open('2026-10-01', '12:00', SEED, 'plan');
   const story = await text(t.page, '.journey-story');
-  check(/^Longest 21 km · last 4 weeks [\d.]+ of [\d.]+ km a week$/.test(story.trim()) && !/leaves a mark/.test(story), 'the journey says the longest run and the last four weeks against plan: ' + story);
+  check(/^Longest 21 km\s*Last 4 weeks [\d.]+ of [\d.]+ km a week$/.test(story.trim()) && !/leaves a mark/.test(story), 'the journey says the longest run and the last four weeks against plan: ' + story);
   await t.ctx.close();
   // v5.0.3: after lights out and before the day starts, Now says night
   t = await open('2026-10-01', '23:30', SEED);
@@ -1393,18 +1393,18 @@ async function batchOne() {
     const hero = document.querySelector('.hero'), kids = [...hero.children];
     return { navBg: cs('.day-nav .nav').backgroundColor, navBd: cs('.day-nav .nav').borderTopColor, navW: Math.round(nav.width), navH: Math.round(nav.height),
       jumpEdge: !!(edge && edge.closest('.nn-jump')), chips: document.querySelectorAll('.day-head .chip').length, sub: document.querySelector('.day-head .sub').textContent,
-      plate: !!hero.querySelector('.h-art svg.h-plate'), rhrAfterMeta: kids.indexOf(hero.querySelector('.h-rhr')) > kids.indexOf(hero.querySelector('.h-meta')),
+      lights: [hero.querySelectorAll('.hg .bg-l').length, Math.ceil(parseFloat(hero.querySelector('.h-km').textContent)), hero.querySelectorAll('.hg .bg-l:not(.easy)').length], rhrAfterMeta: kids.indexOf(hero.querySelector('.h-rhr')) > kids.indexOf(hero.querySelector('.h-meta')),
       kmAboveRhr: box('.hero .h-km').bottom < box('.hero .h-rhr').top };
   });
   check(/rgba\(0, 0, 0, 0\)|transparent/.test(v.navBg) && /rgba\(0, 0, 0, 0\)|transparent/.test(v.navBd) && v.navW >= 44 && v.navH >= 44, 'the day’s chevrons have no tile and keep a 44px target: ' + JSON.stringify([v.navBg, v.navW, v.navH]));
   check(v.jumpEdge, 'the Now card’s hairline jump still answers a finger just outside its ring');
   check(v.chips === 0 && /^Parkrun 5K PB in\s\d+\sdays$/.test(v.sub), 'one line under the date: the next key day, no chips: ' + v.sub);
-  check(v.plate, 'an easy day’s card carries the engraved plate');
+  check(v.lights[0] === v.lights[1] && v.lights[2] === 0, 'an easy day’s card carries its own window, a light a kilometre: ' + v.lights);
   check(v.rhrAfterMeta && v.kmAboveRhr, 'the run comes first: the morning’s resting-HR pill sits under the ruled line');
   noErrors(t, 'batch one (easy day)');
   await t.ctx.close();
   t = await open('2026-09-30', '12:00', SEED);
-  check(!(await t.page.$('.hero .h-art svg.h-plate')), 'a quality day keeps its own art, not the plate');
+  check((await t.page.$$('.hero .hg .bg-l.hard')).length > 0 && (await t.page.$$('.hero .hg .bg-l.easy')).length > 0, 'a quality day\'s window has its red lights among the grey');
   await t.ctx.close();
   t = await open('2026-10-01', '12:00', SEED, 'week');
   check(await t.page.evaluate(() => /rgba\(0, 0, 0, 0\)/.test(getComputedStyle(document.querySelector('.wk-head .nav')).backgroundColor)), 'the Week’s chevrons have no tile either');
@@ -2379,7 +2379,7 @@ async function strava() {
     !(await t.page.$('[data-sv="here"]')), 'a code this copy cannot finish is shown to copy across, and taken out of the address');
   await t.page.goto('http://127.0.0.1:' + server.address().port + '/index.html?state=x&error=access_denied', { waitUntil: 'networkidle' });
   check(/cancelled/.test(await text(t.page, '#ref-strava')) && !(await t.ls('strava')), 'a refusal on Strava changes nothing');
-  check(/^IPaces\+$/.test((await t.page.$$eval('.ref-fold > summary', (s) => s.map((x) => x.textContent.trim())))[0]) &&
+  check(/^IPacesrace 4:44\+$/.test((await t.page.$$eval('.ref-fold > summary', (s) => s.map((x) => x.textContent.trim())))[0]) &&
     /^XIVStrava/.test((await t.page.$$eval('.ref-fold > summary', (s) => s.map((x) => x.textContent.trim()))).pop()), 'Strava is chapter XIV');
   noErrors(t, 'strava hand-off');
   await t.ctx.close();
@@ -2537,6 +2537,28 @@ async function judged() {
   await t.page.click('.gd-go'); await t.page.waitForTimeout(300);
   check(await t.page.isVisible('.session-focus.is-gym'), 'Start opens the session');
   noErrors(t, 'the gym day'); await t.ctx.close();
+  /* v6.1: the visual judge */
+  t = await open('2026-12-23', '09:50', ZONES);
+  await t.page.waitForTimeout(1800);      // the sky plays up to now once
+  check(await t.page.evaluate(() => { const g = [...document.querySelectorAll('.hero .hg .bg-l')], on = g.filter((n) => n.classList.contains('on')).length; return on > 0 && on < g.length && g.slice(0, on).every((n) => n.classList.contains('on')); }), 'in its own hours the card\'s window lights to where the run has got to');
+  const sky = await t.page.evaluate(() => {
+    const o = document.querySelector('.ds-over'), sun = document.querySelector('.ds-sun'), run = document.querySelector('.ds-run');
+    const c = (n) => { const r = n.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+    const a = o && c(o), b = c(sun);
+    return { over: !!o && Math.hypot(a[0] - b[0], a[1] - b[1]) < 1.5 && !!(run.compareDocumentPosition(o) & 4) };
+  });
+  check(sky.over, 'while a run is on, the sun stands over its light on the arc');
+  noErrors(t, 'the sun over the run'); await t.ctx.close();
+  t = await open('2027-01-20', '12:15', ZONES);
+  const clear = await t.page.evaluate(() => document.querySelector('.ds-rays').getBoundingClientRect().top - Math.max(...Array.from(document.querySelectorAll('.day-head :is(h1, p)')).map((n) => n.getBoundingClientRect().bottom)));
+  check(clear > 0, 'the noon sun keeps clear of the words above it by ' + clear.toFixed(1) + 'px');
+  noErrors(t, 'the noon sun'); await t.ctx.close();
+  t = await open('2026-12-22', '08:05', { ...ZONES, recal: '1:37:30' }, 'ref');
+  const lines = await t.page.evaluate(() => Object.fromEntries(Array.from(document.querySelectorAll('.ref-book .ref-fold > summary')).map((n) => [n.querySelector('h2').textContent, (n.querySelector('.ch-v') || {}).textContent || ''])));
+  check(lines['Heart-rate zones'] === 'Z2 134–148' && lines['Tune-up recalibrator'] === '1:37:30' && /of 50\skm$/.test(lines['Pro 4 odometer']) && lines['Daily fuel'] === 'not set' && lines['Fuelling'] === '5 gels Sun' && lines['Training log'] === 'empty',
+    'each chapter of the contents ends in what is true today: ' + JSON.stringify(lines));
+  check(await t.page.evaluate(() => { const f = document.querySelector('.ref-book .ref-fold'); f.open = true; return getComputedStyle(f.querySelector('.ch-v')).display === 'none' && document.documentElement.scrollWidth <= innerWidth; }), 'an open chapter drops its line, and nothing runs off the page');
+  noErrors(t, 'the living contents'); await t.ctx.close();
 }
 
 async function sweep() {

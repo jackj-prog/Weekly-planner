@@ -2975,5 +2975,23 @@ is where it lives.
   `vigilState().run/skipped` is the one source for whether the race was run.
   The banked moment's curtain clones `#daysky` and carries `under-sky`, so
   the held page does not jump. Runner: `--only=judged`. The UX judge's
-  report was answered; the visual judge never ran (it waited on a
-  permission), so the last look at the screens was the builder's own.
+  report was answered; the visual judge ran after the release (v6.1 below).
+
+## The visual judge — v6.1, 22 December (Claude)
+
+The visual judge ran on 6.0 (8.7 of 10: Week 9.4, Kalendar 9.0, Reference
+7.4) and every point was answered. In code: `skyLive().over` draws the sun
+above the run's capsule while the run is on; the moon fades within the sun's
+glare; `figs()` wraps figures in a serif line as `.sf` (mono);
+`chapterReadings()` gives the figure at the end of each Reference leader,
+keyed by chapter title (a new chapter needs an entry, or its leader runs to
+the +); `FW_TALL` is Focus's window without gels. The late CSS section is
+headed "v6.1".
+
+A second, fresh judge gave the screens 8.6 and its points were answered too:
+`bandGlassHTML(r, km, { card: width, lit, lighting })` is the run card's
+window (`.hg`; each light carries `data-f`, its share of the session, and
+`refreshCardGlass` lights it on the minute from `runWindow().at`);
+`sessionShapeHTML(…, { words: true })` keeps the shape's words on the card.
+`contourPlateSVG` and the run card's hatch and road are retired. The screens
+after that round were looked at by the builder, not scored again.

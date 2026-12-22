@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  const APP_VERSION = '6.0';
+  const APP_VERSION = '6.1';
   const DB = window.DayBuilder;
 
   const CAT_VAR = {
@@ -354,6 +354,8 @@
       .replace(/ @ /g, ' @\u00a0');                           // @ MP, @ threshold: the mark keeps its object
   }
   function tt(s) { return glue(esc(s)); }
+  /* a line in the book's serif keeps its figures in the app's own numerals */
+  const figs = (html) => String(html).replace(/\d{1,2}:\d{2}|\d+h[ \u00a0]\d+m/g, '<b class="sf">$&</b>');
   function el(html) {
     const t = document.createElement('template');
     t.innerHTML = html.trim();
@@ -819,7 +821,7 @@
     }
     return '<div class="tl-sun ' + kind + '" data-m="' + m + '"><svg class="tl-sunglyph" viewBox="0 0 16 12" aria-hidden="true">' +
       (rise ? '<path class="r" d="' + rays + '"/>' : '') + '<path class="d" d="M4.6 9 A3.4 3.4 0 0 1 11.4 9 Z"/><path class="h" d="M0 9.5 L16 9.5"/></svg>' +
-      '<span>' + esc(text + placeTime(place)) + '</span></div>';
+      '<span>' + figs(esc(text + placeTime(place))) + '</span></div>';
   }
   /* the timeline's spine in the real light: each row's own minute sets
      its brightness, and the gradient runs between them */
@@ -1801,7 +1803,7 @@
      hours the glass lights to where the plan's own paces put you, and each gel
      that has come round lights its candle. It goes by the scheduled clock: the
      app cannot see the run. */
-  const FW = 346, FW_H = 112, FW_LEDGE = 41;
+  const FW = 346, FW_H = 112, FW_TALL = 160, FW_LEDGE = 41;
   const runClock = (b, iso) => { const t = todayISO(), n = nowMin(), L = DAY_NAMES[DB.dayIndex(iso)] + ' ' + fmtShort(iso);
     return L + (iso !== t || n >= b.endMin ? '' : n < b.startMin ? ' · ' + fmtIn(b.startMin - n) : ' · ' + fmtLeft(b.endMin - n)); };
   function runWindow(block, iso) {
@@ -1843,7 +1845,7 @@
     /* how hard, as height: recovery low, easy, long, then marathon pace,
        threshold and the race to the full height of the window */
     const LEVEL = { 'easy low': .54, easy: .6, long: .72, 'mp soft': .88, mp: 1, hard: 1, race: 1 };
-    const GAP = 1.6, JOG = 10, B = FW_H, jogs = w.sh.segs.filter((g) => g.k === 'jog').length;
+    const GAP = 1.6, JOG = 10, B = w.gels.length ? FW_H : FW_TALL, jogs = w.sh.segs.filter((g) => g.k === 'jog').length;
     const px = (FW - jogs * JOG) / w.U;
     const per = w.sh.unit === 'km' ? px < 10 ? .5 : Math.max(1, Math.round(px / 17)) : 0;     // panes to a kilometre (the marathon's hold two)
     /* the drawing starts where the tallest pane does: an easy run's window is
@@ -1924,7 +1926,7 @@
     else if (cls === 'quality') cells = [hrOf(4, 'gov'), pace ? cell('f-pace', 'PACE', pace, '/km', 'on a clear day') : ''];
     else cells = [hrOf(cls === 'recovery' ? 1 : 2, 'gov'), pace ? cell('f-pace', 'PACE', pace, '/km', '') : ''];
     const tier = shoeTier(block.run.shoe);
-    return '<div class="focus-facts">' + cells.join('') + '<div class="focus-shoe t-' + tier + '"><span>SHOE</span><strong>' + esc(block.run.shoe) + '</strong><i class="h-shoe-e">' + emblemSVG(tier === 'race' ? 'laurel' : 'foot') + '</i></div></div>';
+    return '<div class="focus-facts">' + cells.join('') + '<div class="focus-shoe t-' + tier + '"><span>SHOE</span><strong><i class="h-shoe-e">' + emblemSVG(tier === 'race' ? 'laurel' : 'foot') + '</i>' + esc(block.run.shoe) + '</strong></div></div>';
   }
   /* ---- a gym session, one lift a screen (v6.0) ----
      Made for one thumb between sets. The figure is the last weight, grey
@@ -2121,7 +2123,7 @@
       '<details class="focus-notes"><summary>Session instructions</summary><p>' + esc(withZones(block.detail)) + '</p>' + paceTableHTML(block.table) + '</details>' +
       '</div><footer class="focus-footer"><p class="focus-status" role="status"></p>' +
       (exercises.length ? '<button class="focus-go" type="submit" form="focus-lift"></button><nav class="focus-ex-nav" aria-label="Exercises"><button type="button" data-step="-1">Previous</button><button type="button" data-step="1">Skip</button></nav>' : '') +
-      (block.run ? '<div class="focus-acts"><button class="focus-done"></button><button class="focus-log">' + ((getRunLogEntry(iso) || {}).sec > 0 ? 'Edit log' : 'Log run') + ' →</button></div>' : '<button class="focus-done"></button>') + '</footer></div></dialog>');
+      (block.run ? '<div class="focus-acts"><button class="focus-done"></button><button class="focus-log">' + ((getRunLogEntry(iso) || {}).sec > 0 ? 'Edit log' : 'Log run') + ' <span aria-hidden="true">↗</span></button></div>' : '<button class="focus-done"></button>') + '</footer></div></dialog>');
     const scrollY = window.scrollY;
     const oldStyle = document.body.getAttribute('style');
     focusedSession = { dialog, block, iso, index: 0 };
@@ -2206,34 +2208,6 @@
     if (vals.length < g.minReadings) return null;
     vals.sort((a, b) => a - b);
     return vals[Math.floor(vals.length / 2)];
-  }
-  /* The easy day's plate (v5.13): an engraved survey map, the ground covered —
-     nested, irregular contours round a summit, a heavier index line every
-     fourth and a trig point on the top. Grey and white only: easy days stay
-     grey. Computed once, as a smooth closed curve per contour. */
-  let plateSVG = '';
-  function contourPlateSVG() {
-    if (plateSVG) return plateSVG;
-    const cx = 300, cy = 110, N = 40, f = (n) => Math.round(n * 10) / 10;
-    let paths = '';
-    for (let k = 1; k <= 17; k++) {
-      const base = 10 + k * 15.5 + Math.pow(k, 1.35), pts = [];
-      for (let i = 0; i < N; i++) {
-        const t = (i / N) * Math.PI * 2;
-        const r = base * (1 + 0.13 * Math.sin(2 * t + 0.6 + k * 0.11) + 0.07 * Math.sin(3 * t + 1.9 - k * 0.07) +
-          0.035 * Math.sin(5 * t + k * 0.23) + 0.02 * Math.sin(7 * t + 2.2));
-        pts.push([cx + r * Math.cos(t) * 1.18, cy + r * Math.sin(t)]);
-      }
-      let d = 'M' + f(pts[0][0]) + ' ' + f(pts[0][1]);
-      for (let i = 0; i < N; i++) {
-        const a = pts[(i + N - 1) % N], b = pts[i], c = pts[(i + 1) % N], e = pts[(i + 2) % N];
-        d += 'C' + f(b[0] + (c[0] - a[0]) / 6) + ' ' + f(b[1] + (c[1] - a[1]) / 6) + ' ' + f(c[0] - (e[0] - b[0]) / 6) + ' ' + f(c[1] - (e[1] - b[1]) / 6) + ' ' + f(c[0]) + ' ' + f(c[1]);
-      }
-      paths += '<path class="pc' + (k % 4 ? '' : ' ix') + '" d="' + d + 'Z"/>';
-    }
-    plateSVG = '<svg class="h-plate" viewBox="0 0 420 420" focusable="false">' + paths +
-      '<path class="pt" d="M' + cx + ' ' + (cy - 5) + 'l4.5 8h-9z"/><circle class="pt-c" cx="' + cx + '" cy="' + (cy + 0.5) + '" r="1"/></svg>';
-    return plateSVG;
   }
   function readinessHTML(iso, runStartMin) {
     const g = PLAN.readiness;
@@ -2488,11 +2462,11 @@
       DB.addDays(PLAN.blocks[0].start, (k.wk - 1) * 7 + k.di) === iso);
     const hero = el(
       '<section class="hero cls-' + esc(DB.runClass(r)) + (isRace ? ' race' : '') + (redLetter ? ' red-letter' : '') + (isDone ? ' done' : '') + (just === r.id ? ' just' : '') + '">' +
-      '<i class="h-art" aria-hidden="true">' + (/^(easy|recovery)$/.test(DB.runClass(r)) ? contourPlateSVG() : '') + '</i>' +
+      '<i class="h-art" aria-hidden="true"></i>' +
       '<div class="h-top"><div class="h-tag"><span class="h-mark">' + emblemSVG(emblemKind(r)) +
       '<span class="h-tagtxt">' + (isRace ? 'RACE DAY' : redLetter ? 'RED-LETTER DAY' : runDayLabel(iso)) + '</span></span>' +
       '<span class="h-state">' + (isDone ? 'Completed' : logged ? 'Run logged' : unresolved ? (iso < today ? 'Not recorded' : 'Window passed · not recorded') : live ? liveLabel :
-        (r.movedFrom ? 'Moved from ' + fmtShort(r.movedFrom) + ' · ' : 'Scheduled · ') + when) + '</span></div>' +
+        (r.movedFrom ? 'Moved from ' + fmtShort(r.movedFrom) + ' · ' : 'Scheduled · ') + '<span class="nb">' + when + '</span>') + '</span></div>' +
       /* A saved log already counts as done everywhere else (week status,
          totals, the wall), so a logged run shows that instead of offering a
          tick that would change nothing. */
@@ -2504,14 +2478,15 @@
       (isDone ? 'Mark run not done' : 'Mark run done') + '"><span aria-hidden="true">✓</span> ' + (isDone ? 'Done' : 'Mark done') + '</button>') + '</div>' +
       (just === r.id && isDone ? '<i class="h-sweep" aria-hidden="true"></i><div class="completion-note" role="status">✓ Run banked</div>' : '') +
       missedHTML +
-      '<div class="h-row"><div class="h-km">' + kmTxt + '<small>km</small></div>' +
+      '<div class="h-row' + (isRace ? '' : ' glazed') + '"><div class="h-km">' + kmTxt + '<small>km</small></div>' +
+      (isRace ? '' : bandGlassHTML(r, km, { iso, card: km < 9.95 ? 226 : 176, lit: isDone || e.sec > 0, lighting: just === r.id && isDone })) +
       '<div class="h-session">' + tt(plainTitle(r.title)) + '</div></div>' +
       '<div class="h-meta">' + factCells + lastCell + gelCell + '</div>' +
       /* the run first, then the morning's question: under the ruled line, not
          between the card's state and its distance (v5.13). Not on race
          morning: nerves lift the reading and the call is made (v5.0.1) */
       (iso === today && !isRace && !isDone && !(e.sec > 0) ? readinessHTML(iso, r.startMin) : '') +
-      sessionShapeHTML(r, km, true, { lit: isDone || e.sec > 0, lighting: just === r.id && isDone, iso }) +
+      sessionShapeHTML(r, km, true, { words: !isRace, lit: isDone || e.sec > 0, iso }) +
       runSkyLineHTML(iso, r) +
       (isRaceRoad(r, iso) ? raceRoadButton(r) : '') +
       '<div class="h-detail">' + detailHTML(detail, iso + '|hero', false) + '</div>' +
@@ -2554,9 +2529,11 @@
     hero.querySelector('.session-focus-open').addEventListener('click', e => openSessionFocus(r, iso, e.currentTarget));
     wireRaceRoad(hero);
     countUp(hero.querySelector('.h-km'), km, iso);
+    refreshCardGlass(hero, r, iso);
     const recap = window.RunProgress.debrief(runLogHistory(), iso, todayISO());
     if (recap && !editing) {
       hero.classList.add('has-recap');
+      const dark = hero.querySelector('.hg'); if (dark) dark.remove();      // the recap has its own window
       const top = hero.querySelector('.h-top');
       top.querySelector('.h-tagtxt').textContent = 'RUN LOGGED';
       top.querySelector('.h-state').textContent = fmtShort(iso);
@@ -3368,6 +3345,8 @@
     if (opts.segs) return sh.segs;
     /* on the run card the MP line above already says a long run's shape in words */
     const wordless = quiet && sh.kind === 'l' && !opts.caption;
+    /* the run card's window stands beside its distance; here, only the words */
+    if (opts.words) return wordless ? '' : '<p class="sess-shape words">' + tt(sh.cap) + '</p>';
     return '<figure class="sess-shape ' + sh.kind + '" role="img" aria-label="' + esc('Session shape: ' + sh.cap) + '">' +
       glassWindowHTML(sh.segs, opts) + (wordless ? '' : '<figcaption>' + tt(sh.cap) + '</figcaption>') + '</figure>';
   }
@@ -3432,17 +3411,17 @@
     const tone = cls === 'race' || cls === 'quality' ? 'hard' : cls === 'long' ? 'long' : 'easy';
     let segs = shape || [];
     if (!shape) for (let k = 0; k < Math.ceil(km - 0.05); k++) segs.push({ k: tone, u: Math.min(1, km - k), one: 1 });
-    const W = 360, B = 104, M = 14, GAP = 3, JOG = 11, f = (v) => v.toFixed(1);
+    const W = o.card || 360, B = 104, M = o.card ? 1 : 14, GAP = o.card ? 2 : 3, JOG = o.card ? 6 : 11, f = (v) => v.toFixed(1);
     const jogs = segs.filter((g) => g.k === 'jog').length, U = segs.reduce((n, g) => n + (g.u || 0), 0);
     if (!(U > 0)) return '';
-    segs.forEach((g) => { if (g.k !== 'jog') g.n = g.one || Math.max(1, Math.round(g.u * (W - 2 * M - jogs * JOG) / U / 26)); });
+    segs.forEach((g) => { if (g.k !== 'jog') g.n = g.one || Math.max(1, Math.round(g.u * (W - 2 * M - jogs * JOG) / U / (o.card ? 9 : 26))); });
     const lights = segs.reduce((n, g) => n + (g.n || 0), 0);
     const scale = (W - 2 * M - jogs * JOG - (lights - 1 - jogs) * GAP) / U;
-    const twin = segs.every((g) => g.k === 'jog' || (g.one && g.u < 1) || g.u * scale / g.n >= 25);
+    const twin = (!o.card || U <= 5.05) && segs.every((g) => g.k === 'jog' || (g.one && g.u < 1) || g.u * scale / g.n >= 25);
     // a lancet: straight jambs, a pointed head
     const lancet = (x, w, top, b) => { const h = Math.min(w * 0.9, 26), c = x + w / 2;
       return 'M' + f(x) + ' ' + f(b) + 'V' + f(top + h) + 'Q' + f(x) + ' ' + f(top + h * 0.38) + ' ' + f(c) + ' ' + f(top) + 'Q' + f(x + w) + ' ' + f(top + h * 0.38) + ' ' + f(x + w) + ' ' + f(top + h) + 'V' + f(b) + 'Z'; };
-    let x = M, k = 0, glass = '', floor = '', prev = true;
+    let x = M, k = 0, u = 0, glass = '', floor = '', prev = true;
     segs.forEach((g) => {
       if (g.k === 'jog') { glass += '<rect class="bg-pier" x="' + f(x + 3) + '" y="58" width="' + (JOG - 6) + '" height="' + (B - 58) + '"/><circle class="bg-oc" cx="' + f(x + JOG / 2) + '" cy="50" r="3.4"/>'; x += JOG; prev = true; return; }
       if (!prev) x += GAP;
@@ -3457,18 +3436,30 @@
             'M' + f(c - R) + ' ' + f(top + s * 0.3) + 'a' + f(R) + ' ' + f(R) + ' 0 1 0 ' + f(2 * R) + ' 0a' + f(R) + ' ' + f(R) + ' 0 1 0 ' + f(-2 * R) + ' 0Z';
         } else d = lancet(x, w, top, B);
         const n = 'style="--k:' + (k++) + '"';
-        glass += '<g class="bg-l ' + g.k + '" ' + n + '>' + (twin && w >= 25 ? '<path class="bg-arch" d="' + lancet(x - 0.6, w + 1.2, top - 1, B) + '"/>' : '') +
+        glass += '<g class="bg-l ' + g.k + '" data-f="' + ((u + (j + .5) / g.n * g.u) / U).toFixed(4) + '" ' + n + '>' + (twin && w >= 25 ? '<path class="bg-arch" d="' + lancet(x - 0.6, w + 1.2, top - 1, B) + '"/>' : '') +
           '<path class="bg-pane" d="' + d + '"/><path d="' + d + '" fill="url(#' + id + 'q)"/><path d="' + d + '" fill="url(#' + id + 's)"/><path class="bg-lead" d="' + d + '"/></g>';
         floor += '<path class="bg-ray ' + g.k + '" ' + n + ' d="M' + f(x) + ' 0H' + f(x + w) + 'L' + f(x + w - 26) + ' 60H' + f(x - 26 - w * 0.12) + 'Z" fill="url(#' + id + (/hard|mp/.test(g.k) ? 'h' : g.k === 'long' ? 'l' : 'e') + ')"/>';
         x += w;
       }
+      u += g.u;
       prev = false;
     });
     const stop = (c, a, b) => '<linearGradient id="' + id + c + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="bg-c' + c + '" stop-opacity="' + a + '"/><stop offset="1" class="bg-c' + c + '" stop-opacity="' + b + '"/></linearGradient>';
-    return '<span class="rb-glass t-' + tone + (o.lighting ? ' lighting' : '') + '" aria-hidden="true"><svg viewBox="0 0 ' + W + ' ' + B + '" focusable="false"><defs>' +
+    /* on the run card, before the run: the same window, unlit. It lights a
+       pane at a time through the run's own hours, and all of it once done */
+    return '<span class="rb-glass t-' + tone + (o.card ? ' hg' + (o.lit ? ' lit' : '') : '') + (o.lighting ? ' lighting' : '') + '"' +
+      (o.card ? ' role="img" aria-label="' + esc('Session shape: ' + ((r && (sessionSegs(r, r.run.km, '') || {}).cap) || nnKm(km) + ' km, a light a kilometre')) + '"' : ' aria-hidden="true"') + '><svg viewBox="0 0 ' + W + ' ' + B + '" focusable="false"><defs>' +
       '<pattern id="' + id + 'q" width="6.4" height="9.6" patternUnits="userSpaceOnUse"><path class="bg-q" d="M0 0L6.4 9.6M6.4 0L0 9.6"/><path class="bg-q2" d="M3.2 3.3L4.2 4.8L3.2 6.3L2.2 4.8Z"/></pattern>' +
       '<linearGradient id="' + id + 's" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="bg-s0"/><stop offset=".45" class="bg-s1"/><stop offset="1" class="bg-s2"/></linearGradient></defs>' +
-      glass + '</svg><svg class="rb-floor" viewBox="0 0 ' + W + ' 60" preserveAspectRatio="none" focusable="false"><defs>' + stop('h', 0.42, 0) + stop('l', 0.26, 0) + stop('e', 0.18, 0) + '</defs>' + floor + '</svg></span>';
+      glass + '</svg>' + (o.card ? '</span>' : '<svg class="rb-floor" viewBox="0 0 ' + W + ' 60" preserveAspectRatio="none" focusable="false"><defs>' + stop('h', 0.42, 0) + stop('l', 0.26, 0) + stop('e', 0.18, 0) + '</defs>' + floor + '</svg></span>');
+  }
+  /* the card's window by the scheduled clock, as Focus keeps it */
+  function refreshCardGlass(root, r, iso) {
+    const g = root.querySelector('.hg');
+    if (!g || !r || !r.run) return;
+    const n = nowMin(), live = iso === todayISO() && !g.classList.contains('lit') && n >= r.startMin && n < r.endMin;
+    const fr = live ? runWindow(r, iso).at(n - r.startMin) : 0;
+    g.querySelectorAll('.bg-l').forEach((p) => p.classList.toggle('on', live && Number(p.dataset.f) <= fr));
   }
 
   function runSkyHTML(iso, run, cls, key, nowAt) {
@@ -3595,7 +3586,7 @@
      red: the only coloured sunrise the app draws.
      The element is persistent and outside the view, so it stays put while a
      day slides across it. Art: aria-hidden, the facts are in the text. */
-  const DS = { head: 158, band: 30, arc: 76 };
+  const DS = { head: 158, band: 30, arc: 68 };
   let dsMotion = 0;
   function skyModel(iso) {
     const place = DB.skyPlace(iso);
@@ -3656,28 +3647,33 @@
       '<linearGradient id="ds-rim" gradientUnits="userSpaceOnUse" x1="' + f(gx - 170) + '" x2="' + f(gx + 170) + '" y1="0" y2="0"><stop offset="0" class="ds-r0"/><stop offset=".5" class="ds-r1"/><stop offset="1" class="ds-r0"/></linearGradient></defs>' +
       '<rect width="' + g.W + '" height="' + (g.HZ + 14) + '" fill="url(#ds-sky)"/>';
     if (glow > .02) s += '<rect width="' + g.W + '" height="' + (g.HZ + 14) + '" fill="url(#ds-glow)" opacity="' + glow.toFixed(2) + '"/>';
-    /* the moon, dim by day and full in the dark, behind everything */
+    /* the moon, dim by day and full in the dark, behind everything; it is
+       lost in the glare where it stands close by the sun, as the real one is */
     const mo = g.moonAt(n);
+    const glare = mo && up ? Math.max(0, Math.min(1, (Math.hypot(g.X(n) - mo.x, g.HZ - a * g.k - mo.y) - 34) / 26)) : 1;
     if (mo && !g.sweeping) mo.x = Math.max(20, Math.min(g.W - 20, mo.x));
     let moon = '';
     if (mo && (L < .98 || g.mp.lit > .25)) {
-      const o = (.24 + .76 * (1 - L)).toFixed(2);
+      const o = ((.24 + .76 * (1 - L)) * glare).toFixed(2);
       moon = '<g opacity="' + o + '">' + (L < .6 && g.mp.lit > .1 ? '<circle cx="' + f(mo.x) + '" cy="' + f(mo.y) + '" r="' + f(22 + 16 * g.mp.lit) + '" fill="url(#ds-halo)"/>' : '') + moonSVG(mo.x, mo.y, 9, g.mp, 'ds-moon' + (L > .3 ? ' by-day' : '')) + '</g>';
     }
     /* the sun: a disc in a glory of fine engraved rays */
-    let sun = '';
+    let sun = '', over = '';
     {
       if (a > -1.4) {
         const sx = f(g.X(n)), sy = g.HZ - a * g.k;
         let rays = '';
         for (let i = 0; i < 32; i++) {
-          const t = i * Math.PI / 16, r0 = 12.5, r1 = i % 2 ? 17 : i % 4 ? 21 : 26;
+          const t = i * Math.PI / 16, r0 = 12.5, r1 = i % 2 ? 16 : i % 4 ? 19 : 22;
           rays += 'M' + f(r0 * Math.cos(t)) + ' ' + f(r0 * Math.sin(t)) + 'L' + f(r1 * Math.cos(t)) + ' ' + f(r1 * Math.sin(t));
         }
-        sun = '<g transform="translate(' + sx + ' ' + f(sy) + ')"><path class="ds-rays" d="' + rays + '"/><circle class="ds-sun" r="8.5"/></g>';
+        const on = g.run && a * g.k > 6 && n >= g.run.startMin && n <= g.run.endMin && !g.sweeping;
+        sun = '<g transform="translate(' + sx + ' ' + f(sy) + ')"><path class="ds-rays"' + (on ? ' opacity="0"' : '') + ' d="' + rays + '"/><circle class="ds-sun" r="' + (on ? 5 : 8.5) + '"/></g>';
+        /* while the run is on, the sun rides over its light, never struck through by it */
+        if (on) over = '<circle class="ds-over" r="5.5" cx="' + sx + '" cy="' + f(sy) + '"/>';
       }
     }
-    return { back: s, moon, sun, L, a };
+    return { back: s, moon, sun, over, L, a };
   }
   function skyRunHTML(g) {
     if (!g.run) return '';
@@ -3723,7 +3719,7 @@
       '<path class="ds-far" d="' + far + 'V' + g.H + 'H-4Z"/>' +
       '<path class="ds-near" d="' + ridge + 'V' + g.H + 'H-4Z" fill="url(#ds-gnd)"/><path class="ds-hatch" d="' + hatch + '" stroke="url(#ds-hf)"/>' +
       '<path class="ds-ridge" d="' + ridge + '"/><path class="ds-ridge rim" d="' + ridge + '" stroke="url(#ds-rim)"/>' +
-      lbl(g.st.rise, -1) + lbl(g.st.set, 1) + skyRunHTML(g) +
+      lbl(g.st.rise, -1) + lbl(g.st.set, 1) + skyRunHTML(g) + '<g class="ds-overl">' + live.over + '</g>' +
       (g.isToday ? '<path class="ds-now" d="M0 0l3.4 7.5h-6.8Z" transform="translate(' + f(g.X(n)) + ' ' + f(g.ridge(g.X(n)) - 1) + ')"/>' : '') + '</svg>';
   }
   /* a time steps aside while the sun or the moon stands on it */
@@ -3750,6 +3746,7 @@
     q('.ds-back').innerHTML = live.back;
     q('.ds-moonl').innerHTML = live.moon;
     q('.ds-sunl').innerHTML = live.sun;
+    q('.ds-overl').innerHTML = live.over;
     q('.ds-stars').style.opacity = Math.max(0, 1 - live.L * 1.9).toFixed(2);
     const now = q('.ds-now');
     skyLabels(root, g, n);
@@ -3783,6 +3780,7 @@
     const step = (t) => {
       const p = Math.max(0, Math.min(1, (t - t0) / T)), e = 1 - Math.pow(1 - p, 3);
       if (!root.isConnected || root.dataset.iso !== g.iso) return;
+      g.sweeping = p < 1;
       skyApply(root, g, p < 1 ? from + (n - from) * e : nowMin());
       dsMotion = p < 1 ? requestAnimationFrame(step) : 0;
     };
@@ -3877,7 +3875,7 @@
       bezel += '<path class="dw-tick' + (major ? ' major' : hr ? ' hr' : '') + '" d="M' + pt(m, major ? 147.5 : hr ? 150 : 152.8) + ' L' + pt(m, 157) + '"/>';
     }
     for (let h = 0; h < 24; h += 3) {
-      const [x, y] = xy(h * 60, 140.5);
+      const [x, y] = xy(h * 60, h % 12 === 6 ? 137.5 : 140.5);      // clear of the long quarter ticks
       bezel += '<text class="dw-hour" x="' + x.toFixed(1) + '" y="' + (y + 2.6).toFixed(1) + '">' + String(h).padStart(2, '0') + '</text>';
     }
     /* the canonical hours engraved round the rim: the upper names ride an
@@ -4482,9 +4480,9 @@
     const bits = ['Longest <b>' + f1(longest) + '</b> km'];
     if (done.length >= 2) {
       const rec = done.reduce((n, w) => n + w.recorded, 0) / done.length, plan = done.reduce((n, w) => n + w.planned, 0) / done.length;
-      bits.push('last ' + done.length + ' weeks <b>' + f1(rec) + '</b> of ' + f1(plan) + ' km a week');
+      bits.push('Last ' + done.length + ' weeks <b>' + f1(rec) + '</b> of ' + f1(plan) + ' km a week');
     }
-    return glue(bits.join(' · '));
+    return bits.map(glue).join('<br>');
   }
 
   function buildTrainingJourney(journey) {
@@ -5800,7 +5798,7 @@
     view.appendChild(el('<figure class="kl-tymp" role="img" aria-label="' + esc(ty.said) + '">' + ty.svg +
       '<figcaption><span class="kt-key-row" aria-hidden="true"><span><i class="k got"></i>banked</span><span><i class="k plan"></i>planned</span>' +
       '<span><i class="k miss"></i>missed</span><span><i class="k glory"></i>daylight</span></span>' +
-      '<span class="kl-light">' + tt([enters, light].filter(Boolean).join(' · ')) + '</span></figcaption></figure>'));
+      '<span class="kl-light">' + figs(tt([enters, light].filter(Boolean).join(' · '))) + '</span></figcaption></figure>'));
     const list = el('<div class="kl-page" role="list"></div>');
     /* each week of the block is ruled off with its number and its km, as a
        ledger would carry its subtotals (v5.8.2) */
@@ -5960,19 +5958,50 @@
     // Move live nodes into native disclosures so their existing controls keep
     // their event handlers. Every section remains reachable from the index.
     let chapters = 0;
+    const live = chapterReadings();
     Array.from(view.children).filter(node => node.matches('div.ref:not(.ref-heading)')).forEach(node => {
       const heading = node.querySelector('h2'); if (!heading) return;
       const title = heading.textContent;
       const id = node.id || 'ref-' + title.toLowerCase().replace(/[^a-z0-9]+/g,'-');
       const chapter = roman(++chapters);
       const fold = el('<details class="ref-fold" id="' + esc(id) + '" data-disclosure="' + esc(id) +
-        '"><summary><b class="chap" aria-hidden="true">' + chapter + '</b><h2>' + esc(title) + '</h2><span aria-hidden="true">+</span></summary></details>');
+        '"><summary><b class="chap" aria-hidden="true">' + chapter + '</b><h2>' + esc(title) + '</h2>' + (live[title] ? '<em class="ch-v">' + tt(live[title]) + '</em>' : '') + '<span aria-hidden="true">+</span></summary></details>');
       fold.open = openDetails.has(id);
       node.removeAttribute('id'); node.removeAttribute('tabindex'); heading.remove();
       if (!book.isConnected) node.before(book);
       book.appendChild(fold); fold.appendChild(node);
     });
     view.querySelector('.ref-heading p').textContent = 'Your training field guide, in ' + roman(chapters) + ' chapters';
+  }
+
+  /* What each chapter would say if it could say one thing today: the figure
+     at the end of its dotted leader (v6.1). An unset one says so. */
+  function chapterReadings() {
+    const today = todayISO(), wk = DB.weekNumber(today), race = DB.buildDay(PLAN.race.date).run, h = readJSON('hr', null);
+    const zs = h && h.rest && h.max ? DB.hrZones(h.rest, h.max) : null, half = savedHalfSec(), p4 = DB.pro4Status(getDone, today);
+    const fuel = fuelDay(today), SV = window.Strava, n1 = (n) => String(Math.round(n * 10) / 10), logged = logEntries().length, kept = backupState().count;
+    let gels = '', shoe = '';
+    for (let i = 0; i < 7 && !gels; i++) {
+      const iso = DB.addDays(today, i), r = standingRun(iso), when = i ? DAY_NAMES[DB.dayIndex(iso)].slice(0, 3) : 'today';
+      if (r && !shoe) shoe = r.run.shoe + ' ' + when;
+      if (r && (r.run.gelsAt || []).length) gels = r.run.gelsAt.length + ' gels ' + when;
+    }
+    return {
+      'Paces': race && race.run.estPace ? 'race ' + String(race.run.estPace).replace(/\s*\/\s*km.*$/, '') : '',
+      'Easy pace by phase': (DB.easyBand(wk) || {}).band || '',
+      'Heart-rate zones': zs ? 'Z2 ' + zs[1].lo + '–' + zs[1].hi : 'not set',
+      'Training log': logged ? logged + (logged === 1 ? ' run' : ' runs') : 'empty',
+      'Tune-up recalibrator': half ? recordTime(half) : 'no half yet',
+      'Shoes': shoe,
+      'Pro 4 odometer': n1(p4.used) + ' of ' + p4.cap + ' km',
+      'Daily fuel': fuel ? fuel.t.kcal.toLocaleString('en-GB') + ' kcal' : 'not set',
+      'Fuelling': gels,
+      'Rules of the block': String(PLAN.rules.length),
+      'App': 'v' + APP_VERSION,
+      'Reminders': 'calendar',
+      'Data': kept + (kept === 1 ? ' entry' : ' entries'),
+      'Strava': SV && SV.connected() ? 'connected' : 'off',
+    };
   }
 
   /* ---- tune-up recalibrator (§10, advisory — the plan file stays canonical) ---- */
@@ -7637,6 +7666,8 @@
     if (hg) hg.style.transform = 'rotate(' + handAngle(n).toFixed(2) + 'deg)';
     refreshRunSky(n);
     refreshSky(iso, n);
+    const card = document.querySelector('#view .hero');
+    if (card) refreshCardGlass(card, standingRun(iso), iso);
     const line = document.querySelector('.tl-now');
     if (line) line.textContent = 'NOW ' + DB.fmtHM(n);
   }
